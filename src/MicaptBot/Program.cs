@@ -1,1 +1,1 @@
-﻿Console.WriteLine("Hello, World!");
+﻿new MicaptBot.Bot().Run();
