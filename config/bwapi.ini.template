@@ -11,7 +11,7 @@ pause_dbg = OFF
 ; Het tran tu mo tran moi
 auto_restart = ON
 ; Doi theo map ban co
-map = maps\BroodWar\(2)Destination.scx
+map = maps\BroodWar\AIIDE\(2)Destination.scx
 mapiteration = RANDOM
 race = Protoss
 enemy_count = 1
