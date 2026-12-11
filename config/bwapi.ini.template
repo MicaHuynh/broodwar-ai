@@ -1,0 +1,24 @@
+; Mau cau hinh, chep cac khoa nay vao C:\starcraft\bwapi-data\bwapi.ini
+; Doi chieu ten khoa voi file bwapi.ini mau di kem ban cai BWAPI.
+
+[ai]
+; Bot client (EXE) tu ket noi, khong load DLL
+ai =
+
+[auto_menu]
+auto_menu = SINGLE_PLAYER
+pause_dbg = OFF
+; Het tran tu mo tran moi
+auto_restart = ON
+; Doi theo map ban co
+map = maps\BroodWar\(2)Destination.scx
+mapiteration = RANDOM
+race = Protoss
+enemy_count = 1
+enemy_race = Random
+game_type = MELEE
+save_replay = maps\replays\%BOTNAME%\$Y $b $d\%MAP%_%BOTRACE%%ALLYRACES%vs%ENEMYRACES%_$H$M$S.rep
+
+[starcraft]
+sound = OFF
+screenshots = gif

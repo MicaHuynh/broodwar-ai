@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MicaptBot/MicaptBot.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MicaptBot.Tests/MicaptBot.Tests.csproj" />
+  </Folder>
+</Solution>
