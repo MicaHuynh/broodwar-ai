@@ -1,9 +1,9 @@
 """S6: which via target gets fields 1, 3 and 6 round the stall at departure.
 
-    uv run --project tools python tools/analyze_s6.py --commit <hash> [--combined-commit <hash>]
+    uv run --project tools python tools/analyze_s6.py --commit <hash> [--control-commit <hash>]
 
---commit ran the screening matches; --combined-commit ran the match that puts the best via of
-each field together. Reads data/raw/ only and writes to tools/out/s6/. Thresholds come from
+--commit ran the screening matches; --control-commit ran the control where every stalling field
+is its own via. Reads data/raw/ only and writes to tools/out/s6/. Thresholds come from
 experiments/s6-lock.json and were fixed before the run. One match per setting.
 """
 
@@ -20,7 +20,7 @@ from analyze_s5 import departures
 OUT = REPO / "tools" / "out" / "s6"
 BASELINE = "nine-lock"
 CURRENT = "current"
-COMBINED = "combined"
+CONTROL = "via-own"
 FIELDS = [1, 3, 6]
 GEYSER = "via-gas"
 SCREENED = [BASELINE, CURRENT] + [f"via-{k}" for k in range(1, 10)] + [GEYSER]
@@ -43,7 +43,7 @@ def best_vias(table, margin):
     rows = []
     for rank in FIELDS:
         # A field does not detour in the match whose via is the field itself.
-        trips = table[f"trip_{rank}"].drop([BASELINE, CURRENT, f"via-{rank}", COMBINED], errors="ignore")
+        trips = table[f"trip_{rank}"].drop([BASELINE, CURRENT, f"via-{rank}", CONTROL], errors="ignore")
         best = trips.idxmin()
         current = table.loc[CURRENT, f"trip_{rank}"]
         rows.append((rank, best, trips[best], current, current - trips[best] >= margin))
@@ -53,16 +53,16 @@ def best_vias(table, margin):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--commit", required=True)
-    parser.add_argument("--combined-commit")
+    parser.add_argument("--control-commit")
     args = parser.parse_args()
 
     runs, trips = load(args.commit, "S6")
-    if args.combined_commit:
-        more_runs, more_trips = load(args.combined_commit, "S6")
-        runs = pd.concat([runs, more_runs[more_runs["variant"] == COMBINED]])
-        trips = pd.concat([trips, more_trips[more_trips["variant"] == COMBINED]])
+    if args.control_commit:
+        more_runs, more_trips = load(args.control_commit, "S6")
+        runs = pd.concat([runs, more_runs[more_runs["variant"] == CONTROL]])
+        trips = pd.concat([trips, more_trips[more_trips["variant"] == CONTROL]])
 
-    order = [v for v in SCREENED + [COMBINED] if v in set(runs["variant"])]
+    order = [v for v in SCREENED + [CONTROL] if v in set(runs["variant"])]
     moves = pd.concat([departures(run) for run in runs.itertuples()])
     table = field_table(trips, moves).loc[order]
     minerals = runs.set_index("variant")["gathered"].loc[order]
@@ -79,9 +79,6 @@ def main():
     print(table.round(1).to_string())
     print()
     print(best.round(1).to_string(index=False))
-    if COMBINED in order:
-        gain = table.loc[COMBINED, "gain_over_current"]
-        print(f"\ncombined: {gain:+.2f}% over current, needs +{limits['keepGainPercent']}%")
 
 
 if __name__ == "__main__":
