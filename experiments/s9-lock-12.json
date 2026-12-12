@@ -1,0 +1,16 @@
+{
+  // S9: does the 4 frame detour still help with several probes per field? (lock only, 12 probes)
+  "experiment": "S9",
+  "variant": "lock-12",
+  "map": "CircuitBreaker-lab36-*.scx",
+  "frames": 8000,
+  "workers": 12,
+  "localSpeedMs": 0,
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "5h": 1 },
+  "enemyRace": "Terran",
+
+  // Fixed before the run: the detour works at a probe count if the income of frames 2000-8000
+  // is at least this much above lock only.
+  "thresholds": { "keepGainPercent": 1.0 }
+}
