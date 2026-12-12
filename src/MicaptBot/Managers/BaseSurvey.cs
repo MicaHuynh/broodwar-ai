@@ -11,6 +11,9 @@ namespace MicaptBot.Managers;
 /// </summary>
 public sealed class BaseSurvey
 {
+    // Middle of the part of the 640x480 screen that the control panel does not cover.
+    private const int ViewCenterX = 320;
+    private const int ViewCenterY = 180;
     private readonly RunLog _log;
     private readonly SurveyCsv _csv;
     private readonly List<BaseRow> _bases = new();
@@ -18,6 +21,7 @@ public sealed class BaseSurvey
     private readonly HashSet<int> _initialWorkers = new();
     private bool _trainingStarted;
     private bool _basesWritten;
+    private Position? _camera;
 
     public BaseSurvey(Game game, RunLog log)
     {
@@ -37,6 +41,8 @@ public sealed class BaseSurvey
         foreach (var label in _labels) game.DrawTextMap(label.At, label.Text);
         if (_basesWritten) return;
 
+        // Held until the survey is done, so every own mineral field is in the screenshot.
+        if (_camera is { } camera) game.SetScreenPosition(camera.x, camera.y);
         if (!_trainingStarted) _trainingStarted = TrainWorker(game.Self());
 
         foreach (var unit in game.Self().GetUnits())
@@ -87,7 +93,11 @@ public sealed class BaseSurvey
             patchRows.AddRange(patches.Select(p => _csv.Patch(row, p)));
             _labels.AddRange(patches.Select(p =>
                 (new Position(p.Patch.Box.CenterX, p.Patch.Box.CenterY), p.DistanceRank.ToString())));
-            if (isOwn) CheckDistances(game, patches, found);
+            if (isOwn)
+            {
+                CheckDistances(game, patches, found);
+                if (patches.Count > 0) _camera = CameraOn(patches);
+            }
             startId++;
         }
 
@@ -118,6 +128,13 @@ public sealed class BaseSurvey
         return new BaseRow(
             startId, clock, start.x, start.y, depot.CenterX, depot.CenterY, side,
             patches.Count, found.Geysers.Count, Spawn: null, gas, isOwn);
+    }
+
+    private static Position CameraOn(IReadOnlyList<PatchMetrics> patches)
+    {
+        var centerX = (patches.Min(p => p.Patch.Box.Left) + patches.Max(p => p.Patch.Box.Right)) / 2;
+        var centerY = (patches.Min(p => p.Patch.Box.Top) + patches.Max(p => p.Patch.Box.Bottom)) / 2;
+        return new Position(Math.Max(centerX - ViewCenterX, 0), Math.Max(centerY - ViewCenterY, 0));
     }
 
     // Compares our own distance with the game's, which needs a real depot unit.
