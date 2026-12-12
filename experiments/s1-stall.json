@@ -1,0 +1,27 @@
+{
+  // S1: does the stall when a probe leaves depend on how far it has to turn, or on facing
+  // the Nexus or a mineral it is touching?
+  "experiment": "S1",
+  "variant": "turn-angle-lab",
+  "map": "CircuitBreaker-lab-*.scx",
+  "frames": 40000,
+  "workers": 1,
+  "localSpeedMs": 0,
+  "track": true,
+  "stall": {
+    "repeats": 5,
+    "turnDegrees": [0, 22.5, 45, 67.5, 90, 112.5, 135, 157.5, 180],
+    "restFrames": 24,
+    "observeFrames": 48
+  },
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "5h": 1 },
+  "enemyRace": "Terran",
+
+  // Fixed before the run. Delay = frames from the start of the move order until the probe is
+  // 2 pixels away. A trial stalls if its delay is at least this much above the median delay of
+  // a straight start on open ground, so that the about 4 frames of a half turn do not count.
+  // At the Nexus and the mineral, turns below 90 degrees aim into the obstacle; they are
+  // listed separately and not used for the verdict.
+  "thresholds": { "stallExtraFrames": 5 }
+}

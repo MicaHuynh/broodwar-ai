@@ -9,7 +9,7 @@ namespace MicaptBot.Managers;
 /// (nearest first), records every trip and leaves the match at the configured frame.
 /// E0 measures with this; E5 adds extra commands through the config flags.
 /// </summary>
-public sealed class MiningExperiment
+public sealed class MiningExperiment : IExperiment
 {
     private const int CommandCooldownFrames = 8;
     private const int WorkerCost = 50;

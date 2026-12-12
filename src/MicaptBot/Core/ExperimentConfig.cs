@@ -13,7 +13,8 @@ public sealed record ExperimentConfig(
     string? EnemyRace = null, // a late attacker keeps the measurement clean
     bool Track = false, // also write track.csv, one row per worker per frame
     bool RegatherOnDelivery = false, // order the gather again in the frame the minerals are delivered
-    bool ReturnOnPickup = false) // order the return in the frame the minerals are picked up
+    bool ReturnOnPickup = false, // order the return in the frame the minerals are picked up
+    StallSettings? Stall = null) // set for the departure stall test instead of mining
 {
     private static readonly JsonSerializerOptions Options = new()
     {

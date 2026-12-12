@@ -17,7 +17,7 @@ public sealed class Bot : DefaultBWListener
     private RunLog? _log;
     private WorkerRecorder? _recorder;
     private BaseSurvey? _survey;
-    private MiningExperiment? _experiment;
+    private IExperiment? _experiment;
     private FrameTimer _timer = new();
     private int _finishedRuns;
     private bool _enemySeen;
@@ -63,7 +63,8 @@ public sealed class Bot : DefaultBWListener
         }
 
         _log = new RunLog(DescribeRun());
-        if (_options.Experiment is { } config) _experiment = new MiningExperiment(_game, _log, config);
+        if (_options.Experiment is { Stall: { } stall } test) _experiment = new StallExperiment(_game, _log, test, stall);
+        else if (_options.Experiment is { } config) _experiment = new MiningExperiment(_game, _log, config);
         else if (_options.Survey) _survey = new BaseSurvey(_game, _log);
         else _recorder = new WorkerRecorder(_log, _options.Debug);
         Console.WriteLine($"Match started: {_game.MapFileName()}, logging to {_log.Folder}");
