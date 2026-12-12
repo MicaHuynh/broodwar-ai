@@ -17,4 +17,23 @@
     <None Update="Data\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- Records whether the bot sources had uncommitted changes at build time. -->
+  <Target Name="StampGitDirty" BeforeTargets="GetAssemblyAttributes">
+    <Exec Command="git status --porcelain -- ." WorkingDirectory="$(MSBuildProjectDirectory)" ConsoleToMSBuild="true" StandardOutputImportance="low" ContinueOnError="true">
+      <Output TaskParameter="ConsoleOutput" PropertyName="GitStatus" />
+      <Output TaskParameter="ExitCode" PropertyName="GitStatusExitCode" />
+    </Exec>
+    <PropertyGroup>
+      <GitDirty>false</GitDirty>
+      <GitDirty Condition="'$(GitStatus)' != ''">true</GitDirty>
+      <GitDirty Condition="'$(GitStatusExitCode)' != '0'">unknown</GitDirty>
+    </PropertyGroup>
+    <ItemGroup>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+        <_Parameter1>GitDirty</_Parameter1>
+        <_Parameter2>$(GitDirty)</_Parameter2>
+      </AssemblyAttribute>
+    </ItemGroup>
+  </Target>
+
 </Project>

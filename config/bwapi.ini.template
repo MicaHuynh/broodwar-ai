@@ -1,4 +1,4 @@
-; Sample configuration: copy these keys into C:\starcraft\bwapi-data\bwapi.ini
+; Sample configuration: copy these keys into <StarCraft folder>\bwapi-data\bwapi.ini
 ; Check key names against the sample bwapi.ini shipped with BWAPI.
 
 [ai]

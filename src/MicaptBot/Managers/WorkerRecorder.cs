@@ -1,5 +1,6 @@
 using BWAPI.NET;
 using MicaptBot.Core;
+using MicaptBot.Logging;
 
 namespace MicaptBot.Managers;
 
@@ -9,13 +10,19 @@ namespace MicaptBot.Managers;
 /// </summary>
 public sealed class WorkerRecorder
 {
-    private const int CommandCooldown = 8;
+    private const int CommandCooldownFrames = 8;
 
-    private readonly WorkerEventTracker _tracker = new();
+    private readonly WorkerEventTracker _tracker;
     private readonly Dictionary<int, int> _lastCommandFrame = new();
     private readonly RunLog _log;
+    private readonly bool _debug;
 
-    public WorkerRecorder(RunLog log) => _log = log;
+    public WorkerRecorder(RunLog log, bool debug)
+    {
+        _log = log;
+        _debug = debug;
+        _tracker = new WorkerEventTracker(log.RunId);
+    }
 
     public IReadOnlyCollection<string> SeenOrders => _tracker.SeenOrders;
 
@@ -23,31 +30,58 @@ public sealed class WorkerRecorder
     {
         var self = game.Self();
         var frame = game.GetFrameCount();
+        var gathered = self.GatheredMinerals();
 
         foreach (var worker in self.GetUnits())
         {
             if (!worker.GetUnitType().IsWorker() || !worker.IsCompleted()) continue;
 
-            var snapshot = Snapshot(worker);
-            var seenBefore = _tracker.SeenOrders.Count;
-            var line = _tracker.Observe(frame, snapshot, self.GatheredMinerals());
-            if (line != null) _log.WriteEvent(line);
-            if (_tracker.SeenOrders.Count > seenBefore) Console.WriteLine($"New order: {snapshot.Order}");
-
-            if (worker.IsIdle()) GatherNearest(game, worker, frame, self.GatheredMinerals());
+            Record(frame, worker, gathered);
+            if (worker.IsIdle()) GatherNearest(game, worker, frame, gathered);
         }
+    }
+
+    public void Forget(int unitId)
+    {
+        _tracker.Forget(unitId);
+        _lastCommandFrame.Remove(unitId);
+    }
+
+    private void Record(int frame, Unit worker, int gathered)
+    {
+        var snapshot = Snapshot(worker);
+        var seenBefore = _tracker.SeenOrders.Count;
+        var line = _tracker.Observe(frame, snapshot, gathered);
+        if (line != null) _log.AddEvent(line);
+        if (_debug && _tracker.SeenOrders.Count > seenBefore) Console.WriteLine($"New order: {snapshot.Order}");
     }
 
     private void GatherNearest(Game game, Unit worker, int frame, int gathered)
     {
         var id = worker.GetID();
-        if (_lastCommandFrame.TryGetValue(id, out var last) && frame - last < CommandCooldown) return;
+        if (_lastCommandFrame.TryGetValue(id, out var last) && frame - last < CommandCooldownFrames) return;
 
-        var mineral = game.GetMinerals().OrderBy(m => worker.GetDistance(m)).FirstOrDefault();
+        var mineral = FindNearestMineral(game, worker);
         if (mineral == null || !worker.Gather(mineral)) return;
 
         _lastCommandFrame[id] = frame;
-        _log.WriteEvent(WorkerEventTracker.Format(frame, "command", Snapshot(worker), gathered));
+        _log.AddEvent(_tracker.Format(frame, "command", Snapshot(worker), gathered));
+    }
+
+    private static Unit? FindNearestMineral(Game game, Unit worker)
+    {
+        Unit? nearest = null;
+        var nearestDistance = int.MaxValue;
+        foreach (var mineral in game.GetMinerals())
+        {
+            var distance = worker.GetDistance(mineral);
+            if (distance >= nearestDistance) continue;
+
+            nearest = mineral;
+            nearestDistance = distance;
+        }
+
+        return nearest;
     }
 
     private static WorkerSnapshot Snapshot(Unit worker)

@@ -422,7 +422,8 @@ install-sh
 autom4te.cache/
 *.tar.gz
 tarballs/
-test-results/
+test-data/raw/
+tools/out/
 
 # content below from: https://github.com/github/gitignore/blob/main/Global/macOS.gitignore
 # General
@@ -488,5 +489,6 @@ StarCraft.exe
 *.rep
 *.scm
 *.scx
-results/
+data/raw/
+tools/out/
 .venv/
