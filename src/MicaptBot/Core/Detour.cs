@@ -6,7 +6,18 @@ namespace MicaptBot.Core;
 /// <param name="ViaPatchRank">Gather this other field first (distance rank). Probes on a gather order do not collide.</param>
 /// <param name="MoveX">Used without a via field: move this far from the delivery spot first.</param>
 /// <param name="ResumePixels">Order the own field again once the probe is this far from the delivery spot.</param>
-public sealed record DetourSettings(int? ViaPatchRank = null, int MoveX = 0, int MoveY = 0, int ResumePixels = 2);
+/// <param name="ViaByRank">Via field per own field, both as distance ranks. Fields not listed get no detour.</param>
+public sealed record DetourSettings(
+    int? ViaPatchRank = null, int MoveX = 0, int MoveY = 0, int ResumePixels = 2,
+    Dictionary<int, int>? ViaByRank = null)
+{
+    /// <summary>Whether the worker on this field detours at all.</summary>
+    public bool AppliesTo(int homeRank) => ViaByRank == null || ViaByRank.ContainsKey(homeRank);
+
+    /// <returns>The field to go through, or null when the detour is a plain move.</returns>
+    public int? ViaFor(int homeRank) =>
+        ViaByRank != null && ViaByRank.TryGetValue(homeRank, out var via) ? via : ViaPatchRank;
+}
 
 /// <summary>Remembers which workers are on a detour and tells when to send them back.</summary>
 public sealed class DetourTracker

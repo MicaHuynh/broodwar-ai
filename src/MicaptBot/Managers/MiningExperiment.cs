@@ -157,9 +157,9 @@ public sealed class MiningExperiment : IExperiment
         CargoChange change, int frame, int gathered)
     {
         var id = snapshot.WorkerId;
-        if (change == CargoChange.Delivered)
+        if (change == CargoChange.Delivered && detour.AppliesTo(home.DistanceRank))
         {
-            var sent = detour.ViaPatchRank is { } rank
+            var sent = detour.ViaFor(home.DistanceRank) is { } rank
                 ? worker.Gather(_minerals[_base.Patches[rank - 1].Patch.Id])
                 : worker.Move(new Position(snapshot.X + detour.MoveX, snapshot.Y + detour.MoveY));
             if (!sent) return false;

@@ -17,6 +17,19 @@ public sealed class DetourTrackerTests
     }
 
     [Fact]
+    public void Settings_DetourOnlyTheListedFields()
+    {
+        var settings = ExperimentConfig.Parse("""
+            { "experiment": "S4", "variant": "v", "map": "m", "frames": 1, "workers": 1, "localSpeedMs": 0,
+              "detour": { "viaByRank": { "5": 7 } } }
+            """).Detour!;
+
+        Assert.True(settings.AppliesTo(5));
+        Assert.Equal(7, settings.ViaFor(5));
+        Assert.False(settings.AppliesTo(2));
+    }
+
+    [Fact]
     public void Finish_EndsTheDetour()
     {
         var tracker = new DetourTracker();
