@@ -159,10 +159,7 @@ public sealed class MiningExperiment : IExperiment
         var id = snapshot.WorkerId;
         if (change == CargoChange.Delivered && detour.AppliesTo(home.DistanceRank))
         {
-            var sent = detour.ViaFor(home.DistanceRank) is { } rank
-                ? worker.Gather(_minerals[_base.Patches[rank - 1].Patch.Id])
-                : worker.Move(new Position(snapshot.X + detour.MoveX, snapshot.Y + detour.MoveY));
-            if (!sent) return false;
+            if (!SendOnDetour(worker, snapshot, detour, home.DistanceRank)) return false;
 
             _detours.Start(id, snapshot.X, snapshot.Y, frame);
             Commanded(frame, snapshot, gathered);
@@ -179,6 +176,18 @@ public sealed class MiningExperiment : IExperiment
         }
 
         return true;
+    }
+
+    private bool SendOnDetour(Unit worker, WorkerSnapshot snapshot, DetourSettings detour, int homeRank)
+    {
+        if (detour.ViaFor(homeRank) is not { } rank)
+            return worker.Move(new Position(snapshot.X + detour.MoveX, snapshot.Y + detour.MoveY));
+
+        // A geyser without a refinery cannot be gathered, so it is right-clicked.
+        if (rank == DetourSettings.ViaGeyser)
+            return _base.Base.Geysers.Count > 0 && worker.RightClick(_base.Base.Geysers[0].Unit);
+
+        return worker.Gather(_minerals[_base.Patches[rank - 1].Patch.Id]);
     }
 
     private void Commanded(int frame, WorkerSnapshot worker, int gathered)

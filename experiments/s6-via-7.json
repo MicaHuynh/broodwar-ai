@@ -1,0 +1,19 @@
+{
+  // S6: which via target gets fields 1, 3 and 6 round the stall (all three by field 7; a field does not detour by itself).
+  // Field 5 keeps its via field 7. The order back to the own field follows 4 frames later.
+  "experiment": "S6",
+  "variant": "via-7",
+  "map": "CircuitBreaker-lab-*.scx",
+  "frames": 8000,
+  "workers": 9,
+  "localSpeedMs": 0,
+  "track": true,
+  "detour": { "viaByRank": { "1": 7, "3": 7, "6": 7, "5": 7 }, "resumeFrames": 4 },
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "5h": 1 },
+  "enemyRace": "Terran",
+
+  // Fixed before the run: a field changes its via only if the mean trip is at least this many
+  // frames below the current choice; the combined match must then gather this much more than it.
+  "thresholds": { "betterViaFrames": 3, "keepGainPercent": 1.0 }
+}

@@ -7,15 +7,18 @@ namespace MicaptBot.Core;
 /// <param name="MoveX">Used without a via field: move this far from the delivery spot first.</param>
 /// <param name="ResumePixels">Order the own field again once the probe is this far from the delivery spot.</param>
 /// <param name="ResumeFrames">When set, order the own field again this many frames after the detour order, moved or not.</param>
-/// <param name="ViaByRank">Via field per own field, both as distance ranks. Fields not listed get no detour.</param>
+/// <param name="ViaByRank">Via field per own field, both as distance ranks; <see cref="DetourSettings.ViaGeyser"/> goes by the geyser. Fields not listed get no detour.</param>
 public sealed record DetourSettings(
     int? ViaPatchRank = null, int MoveX = 0, int MoveY = 0, int ResumePixels = 2,
     Dictionary<int, int>? ViaByRank = null, int? ResumeFrames = null)
 {
+    /// <summary>Stands for the geyser where a via field rank is expected.</summary>
+    public const int ViaGeyser = 0;
+
     /// <summary>Whether the worker on this field detours at all.</summary>
     public bool AppliesTo(int homeRank) => ViaByRank == null || ViaByRank.ContainsKey(homeRank);
 
-    /// <returns>The field to go through, or null when the detour is a plain move.</returns>
+    /// <returns>The field to go through or ViaGeyser, or null when the detour is a plain move.</returns>
     public int? ViaFor(int homeRank) =>
         ViaByRank != null && ViaByRank.TryGetValue(homeRank, out var via) ? via : ViaPatchRank;
 }
