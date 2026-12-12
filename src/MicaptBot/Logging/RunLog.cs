@@ -7,8 +7,8 @@ namespace MicaptBot.Logging;
 /// <summary>Output folder of one match: data/raw/&lt;run_id&gt;/ at the repo root. Never overwrites.</summary>
 public sealed class RunLog : IDisposable
 {
-    private readonly BufferedLineWriter _events;
     private readonly string _runFile;
+    private BufferedLineWriter? _events;
 
     public string RunId { get; }
     public string Folder { get; }
@@ -20,7 +20,7 @@ public sealed class RunLog : IDisposable
         Directory.CreateDirectory(Folder);
 
         _runFile = Path.Combine(Folder, "run.txt");
-        AppendRunLines(
+        AddRunLines(
             $"run_id={RunId}",
             $"time={DateTime.Now:s}",
             $"map={info.Map}",
@@ -32,26 +32,43 @@ public sealed class RunLog : IDisposable
             $"workers={info.Workers}",
             $"bot={ReadVersion()}",
             $"git_dirty={ReadMetadata("GitDirty")}");
-
-        var stream = new FileStream(Path.Combine(Folder, "events.csv"), FileMode.CreateNew, FileAccess.Write, FileShare.Read);
-        _events = new BufferedLineWriter(new StreamWriter(stream));
-        _events.Add(WorkerEventTracker.Header);
     }
 
-    public void AddEvent(string line) => _events.Add(line);
+    /// <summary>Adds a line to events.csv, creating the file on the first call.</summary>
+    public void AddEvent(string line)
+    {
+        if (_events == null)
+        {
+            _events = new BufferedLineWriter(CreateNew("events.csv"));
+            _events.Add(WorkerEventTracker.Header);
+        }
 
-    public void Flush() => _events.Flush();
+        _events.Add(line);
+    }
+
+    /// <summary>Writes a whole CSV file at once. Meant for one-off results, not for every frame.</summary>
+    public void WriteCsv(string fileName, string header, IEnumerable<string> rows)
+    {
+        using var writer = CreateNew(fileName);
+        writer.WriteLine(header);
+        foreach (var row in rows) writer.WriteLine(row);
+    }
+
+    public void AddRunLines(params string[] lines) => File.AppendAllLines(_runFile, lines);
+
+    public void Flush() => _events?.Flush();
 
     public void Finish(int frames, FrameTimer timer)
     {
-        _events.Flush();
-        AppendRunLines(string.Create(CultureInfo.InvariantCulture,
+        Flush();
+        AddRunLines(string.Create(CultureInfo.InvariantCulture,
             $"frames={frames}\nslowest_frame_ms={timer.SlowestMs:F1}\nslowest_frame={timer.SlowestFrame}\nslow_frames={timer.SlowFrames}"));
     }
 
-    public void Dispose() => _events.Dispose();
+    public void Dispose() => _events?.Dispose();
 
-    private void AppendRunLines(params string[] lines) => File.AppendAllLines(_runFile, lines);
+    private StreamWriter CreateNew(string fileName) =>
+        new(new FileStream(Path.Combine(Folder, fileName), FileMode.CreateNew, FileAccess.Write, FileShare.Read));
 
     // The SDK appends the commit hash to InformationalVersion ("1.0.0+<sha>").
     private static string ReadVersion() => typeof(RunLog).Assembly
