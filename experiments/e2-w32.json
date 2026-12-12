@@ -1,0 +1,15 @@
+{
+  // E2, H2: income against the number of probes, 32 of the 36 on the map (docs/decisions/0020).
+  "experiment": "E2",
+  "variant": "w32",
+  "map": "CircuitBreaker-lab36-*.scx",
+  "frames": 8000,
+  "workers": 32,
+  "localSpeedMs": 0,
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "2h": 1, "5h": 1, "7h": 1, "10h": 1 },
+  "enemyRace": "Terran",
+
+  // Fixed before the run: gain from 27 to 36 probes, percent of the income of frames 2000-8000.
+  "thresholds": { "confirmBelowPercent": 5.0, "rejectAbovePercent": 10.0 }
+}

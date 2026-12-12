@@ -4,14 +4,17 @@ Use Map Settings only. The human player starts with a Nexus, four probes, 50 min
 three Pylons; the computer player owns only a Supply Depot in the opposite corner and runs no
 AI script. Terrain and resources are those of the source map.
 
-    uv run --project tools python tools/lab_map/make_lab_map.py <source.scx> <output folder>
+    uv run --project tools python tools/lab_map/make_lab_map.py <source.scx> <output folder> [--probes 36]
+
+With more than four probes they stand in a block behind the Nexus and there are no Pylons:
+placed units need no supply, and the bot trains nothing. The files are named -lab36- and so on.
 
 The generated maps are game data: keep them out of the repository.
 """
 
+import argparse
 import math
 import struct
-import sys
 from pathlib import Path
 
 import mpq
@@ -34,6 +37,8 @@ PROBE_OFFSETS = [(-48, 64), (-16, 64), (16, 64), (48, 64)]
 PYLON_OFFSETS = [(7, -3), (7, 3), (9, 0)]
 BASE_RADIUS = 12 * 32
 TILE = 32
+# A block of probes this far behind the Nexus, six to a row, clear of the Nexus itself.
+BLOCK_DISTANCE, BLOCK_COLUMNS, BLOCK_SPACING = 200, 6, 24
 
 
 def read_sections(chk):
@@ -68,11 +73,28 @@ def clock_of(position, map_pixels):
     return f"{hours}h"
 
 
-def pylon_positions(home, units):
+def away_from_minerals(home, units):
+    """Unit vector from the mineral line towards the Nexus."""
     minerals = [u for u in units if u[3] in MINERALS and math.dist((u[1], u[2]), home) <= BASE_RADIUS]
     center = (sum(u[1] for u in minerals) / len(minerals), sum(u[2] for u in minerals) / len(minerals))
     length = math.dist(home, center)
-    away = ((home[0] - center[0]) / length, (home[1] - center[1]) / length)
+    return (home[0] - center[0]) / length, (home[1] - center[1]) / length
+
+
+def probe_positions(home, units, count):
+    if count <= len(PROBE_OFFSETS):
+        return [(home[0] + dx, home[1] + dy) for dx, dy in PROBE_OFFSETS[:count]]
+
+    away = away_from_minerals(home, units)
+    rows = math.ceil(count / BLOCK_COLUMNS)
+    left = home[0] + away[0] * BLOCK_DISTANCE - (BLOCK_COLUMNS - 1) * BLOCK_SPACING / 2
+    top = home[1] + away[1] * BLOCK_DISTANCE - (rows - 1) * BLOCK_SPACING / 2
+    cells = (divmod(i, BLOCK_COLUMNS) for i in range(count))
+    return [(round(left + column * BLOCK_SPACING), round(top + row * BLOCK_SPACING)) for row, column in cells]
+
+
+def pylon_positions(home, units):
+    away = away_from_minerals(home, units)
     side = (-away[1], away[0])
     for distance, sideways in PYLON_OFFSETS:
         x = home[0] + TILE * (away[0] * distance + side[0] * sideways)
@@ -81,7 +103,7 @@ def pylon_positions(home, units):
         yield round(x / TILE) * TILE, round(y / TILE) * TILE
 
 
-def build_units(source_units, home):
+def build_units(source_units, home, probes):
     others = [p for p in start_positions(source_units) if p != home]
     opposite = max(others, key=lambda p: math.dist(p, home))
     owners = {home: 0, opposite: 1}
@@ -94,8 +116,9 @@ def build_units(source_units, home):
 
     serial = max(u[0] for u in units) + 1
     added = [(NEXUS, 0, home)]
-    added += [(PROBE, 0, (home[0] + dx, home[1] + dy)) for dx, dy in PROBE_OFFSETS]
-    added += [(PYLON, 0, p) for p in pylon_positions(home, source_units)]
+    added += [(PROBE, 0, p) for p in probe_positions(home, source_units, probes)]
+    if probes <= len(PROBE_OFFSETS):
+        added += [(PYLON, 0, p) for p in pylon_positions(home, source_units)]
     # BWAPI ignores a player without units, and BWAPI.NET crashes when there is no enemy at all.
     added.append((SUPPLY_DEPOT, 1, opposite))
     units += [new_unit(serial + i, kind, owner, x, y) for i, (kind, owner, (x, y)) in enumerate(added)]
@@ -115,7 +138,7 @@ def starting_minerals_trigger():
     return bytes(conditions + actions + execution)
 
 
-def lab_scenario(chk, home):
+def lab_scenario(chk, home, probes):
     sections = read_sections(chk)
     bodies = dict(sections)
     units = read_units(bodies[b"UNIT"])
@@ -129,7 +152,7 @@ def lab_scenario(chk, home):
     forces[16:20] = [0, 0, 0, 0]  # no random start locations, no alliances
 
     replaced = {
-        b"UNIT": build_units(units, home),
+        b"UNIT": build_units(units, home, probes),
         b"OWNR": bytes(owners),
         b"SIDE": bytes(sides),
         b"FORC": bytes(forces),
@@ -140,7 +163,7 @@ def lab_scenario(chk, home):
     return write_sections([(name, replaced.get(name, body)) for name, body in sections])
 
 
-def main(source, folder):
+def main(source, folder, probes):
     chk = mpq.read_file(Path(source).read_bytes(), mpq.SCENARIO)
     bodies = dict(read_sections(chk))
     width, height = struct.unpack("<HH", bodies[b"DIM "])
@@ -150,13 +173,17 @@ def main(source, folder):
     folder.mkdir(parents=True, exist_ok=True)
     for home in start_positions(read_units(bodies[b"UNIT"])):
         clock = clock_of(home, (width * TILE, height * TILE))
-        target = folder / f"{base_name}-lab-{clock}.scx"
-        archive = mpq.write_archive(mpq.SCENARIO, lab_scenario(chk, home))
+        tag = "lab" if probes == len(PROBE_OFFSETS) else f"lab{probes}"
+        target = folder / f"{base_name}-{tag}-{clock}.scx"
+        archive = mpq.write_archive(mpq.SCENARIO, lab_scenario(chk, home, probes))
         target.write_bytes(archive)
         print(f"wrote {target.name}: start {home}")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        sys.exit(__doc__)
-    main(sys.argv[1], sys.argv[2])
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("source")
+    parser.add_argument("folder")
+    parser.add_argument("--probes", type=int, default=len(PROBE_OFFSETS))
+    args = parser.parse_args()
+    main(args.source, args.folder, args.probes)
