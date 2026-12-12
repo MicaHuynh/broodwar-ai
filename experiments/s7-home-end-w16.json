@@ -1,0 +1,24 @@
+{
+  // S7: a waypoint so field 6 is approached on a diagonal (own field first, then the waypoint for 16 frames).
+  // Fields 1, 3 and 5 keep the S5 detour. Offsets are pixels from the delivery spot;
+  // (80,-64) is where the probe stands when mining field 6, (40,-32) is half way there.
+  "experiment": "S7",
+  "variant": "home-end-w16",
+  "map": "CircuitBreaker-lab-*.scx",
+  "frames": 8000,
+  "workers": 9,
+  "localSpeedMs": 0,
+  "track": true,
+  "detour": {
+    "viaByRank": { "1": 2, "3": 8, "5": 7 },
+    "resumeFrames": 4,
+    "routes": { "6": [ { "via": 8 }, { "after": 4 }, { "after": 4, "x": 80, "y": -64 }, { "after": 16 } ] }
+  },
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "5h": 1 },
+  "enemyRace": "Terran",
+
+  // Fixed before the run: a route works if the mean trip of field 6 is at least this many frames
+  // below the current choice and the match gathers no fewer minerals.
+  "thresholds": { "betterTripFrames": 3 }
+}

@@ -24,6 +24,7 @@ public sealed class MiningExperiment : IExperiment
     private readonly TripTracker _trips = new();
     private readonly CargoWatcher _cargo = new();
     private readonly DetourTracker _detours = new();
+    private readonly RouteTracker _routes = new();
     private readonly HashSet<int> _returnPending = new();
     private readonly Dictionary<int, PatchMetrics> _assigned = new();
     private readonly Dictionary<int, Unit> _minerals = new();
@@ -93,6 +94,7 @@ public sealed class MiningExperiment : IExperiment
         _trips.Forget(unitId);
         _cargo.Forget(unitId);
         _detours.Finish(unitId);
+        _routes.Forget(unitId);
         _returnPending.Remove(unitId);
         _assigned.Remove(unitId);
         _lastCommandFrame.Remove(unitId);
@@ -128,7 +130,9 @@ public sealed class MiningExperiment : IExperiment
             _log.AddRow("trips.csv", TripCsv.Header, TripCsv.Row(_log.RunId, _base.StartId, patch, trip));
 
         var change = _cargo.Observe(id, snapshot.Carrying);
-        if (_config.Detour is { } detour && Detour(worker, patch, snapshot, detour, change, frame, gathered)) return;
+        if (_config.Detour is { } detour
+            && (Route(worker, patch, snapshot, detour, change, frame, gathered)
+                || Detour(worker, patch, snapshot, detour, change, frame, gathered))) return;
 
         // The game refuses the order while the mining animation cannot be interrupted,
         // so it is tried every frame until it is accepted.
@@ -183,11 +187,38 @@ public sealed class MiningExperiment : IExperiment
         if (detour.ViaFor(homeRank) is not { } rank)
             return worker.Move(new Position(snapshot.X + detour.MoveX, snapshot.Y + detour.MoveY));
 
+        return SendTo(worker, rank);
+    }
+
+    private bool SendTo(Unit worker, int rank)
+    {
         // A geyser without a refinery cannot be gathered, so it is right-clicked.
         if (rank == DetourSettings.ViaGeyser)
             return _base.Base.Geysers.Count > 0 && worker.RightClick(_base.Base.Geysers[0].Unit);
 
         return worker.Gather(_minerals[_base.Patches[rank - 1].Patch.Id]);
+    }
+
+    /// <returns>True while the worker is on a route, so no other order is given.</returns>
+    private bool Route(Unit worker, PatchMetrics home, WorkerSnapshot snapshot, DetourSettings detour,
+        CargoChange change, int frame, int gathered)
+    {
+        var id = snapshot.WorkerId;
+        if (change == CargoChange.Delivered && detour.RouteFor(home.DistanceRank) is { } steps)
+            _routes.Start(id, steps, snapshot.X, snapshot.Y, frame);
+
+        if (_routes.Due(id, frame) is not { } due) return _routes.IsActive(id);
+
+        var sent = due.Step is { X: { } dx, Y: { } dy }
+            ? worker.Move(new Position(due.X + dx, due.Y + dy))
+            : SendTo(worker, due.Step.Via ?? home.DistanceRank);
+        if (sent)
+        {
+            _routes.Sent(id, frame);
+            Commanded(frame, snapshot, gathered);
+        }
+
+        return true;
     }
 
     private void Commanded(int frame, WorkerSnapshot worker, int gathered)
