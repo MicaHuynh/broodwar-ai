@@ -1,12 +1,12 @@
 {
   // E0: time of one trip for every mineral field, one probe locked to each field.
   "experiment": "E0",
-  "variant": "one-per-patch",
-  "map": "(4)Circuit Breaker.scx",
+  "variant": "one-per-patch-lab",
+  "map": "CircuitBreaker-lab-*.scx",
   "frames": 4500,
   "workers": 9,
   "localSpeedMs": 0,
-  // Terran attacks much later than Zerg; a run with the enemy in sight is not used.
+  // The test maps (tools/lab_map) give the computer a lone Terran building; game_type must be USE_MAP_SETTINGS.
   "enemyRace": "Terran",
 
   // Fixed before looking at any data. Changing them needs a note in docs/decisions/.

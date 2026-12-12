@@ -48,10 +48,9 @@ public sealed class Bot : DefaultBWListener
         _enemySeen = false;
         _timer = new FrameTimer();
 
-        var expectedMap = _options.Experiment?.Map;
-        if (expectedMap != null && expectedMap != _game.MapFileName())
+        if (_options.Experiment is { } settings && !settings.AllowsMap(_game.MapFileName()))
         {
-            Console.Error.WriteLine($"Experiment needs map {expectedMap}, but {_game.MapFileName()} is loaded.");
+            Console.Error.WriteLine($"Experiment needs map {settings.Map}, but {_game.MapFileName()} is loaded.");
             return;
         }
 

@@ -35,6 +35,7 @@ public sealed class MiningExperiment
     private bool _finished;
     private int? _enemySeenFrame;
     private readonly string _enemyRace;
+    private readonly string _startClock;
 
     public MiningExperiment(Game game, RunLog log, ExperimentConfig config)
     {
@@ -47,6 +48,7 @@ public sealed class MiningExperiment
         _base = StartBases.Read(game).FirstOrDefault(b => b.IsOwn)
             ?? throw new InvalidOperationException("No base found at our start position");
 
+        _startClock = BaseSurvey.DescribeBase(game, _base).Clock;
         foreach (var mineral in _base.Base.Minerals) _minerals[mineral.Unit.GetID()] = mineral.Unit;
         WritePatches(game);
     }
@@ -163,7 +165,7 @@ public sealed class MiningExperiment
         var summary = new RunSummary(
             _log.RunId, _config.Experiment, _config.Variant, _mapHash, _base.StartId, _race,
             _config.Workers, frame, complete, _gathered2000, _gathered4000, gathered, _frame500, _frame1000,
-            _trips.Deliveries, _commands, _log.BotVersion, _log.GitDirty, _enemyRace, _enemySeenFrame);
+            _trips.Deliveries, _commands, _log.BotVersion, _log.GitDirty, _enemyRace, _enemySeenFrame, _startClock);
 
         _log.AddRow("runs.csv", RunSummary.Header, summary.Row());
         _log.Flush();

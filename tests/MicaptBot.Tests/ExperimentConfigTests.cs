@@ -20,6 +20,19 @@ public class ExperimentConfigTests
     }
 
     [Theory]
+    [InlineData("a.scx", "a.scx", true)]
+    [InlineData("a.scx", "b.scx", false)]
+    [InlineData("lab-*.scx", "lab-10h.scx", true)]
+    [InlineData("lab-*.scx", "other-10h.scx", false)]
+    [InlineData("lab-*.scx", "lab-10h.scm", false)]
+    public void MapMayContainOneWildcard(string pattern, string fileName, bool expected)
+    {
+        var config = new ExperimentConfig("E0", "v", pattern, 100, 9, 0);
+
+        Assert.Equal(expected, config.AllowsMap(fileName));
+    }
+
+    [Theory]
     [InlineData("""{"variant":"v","map":"m","frames":100,"workers":9}""")]
     [InlineData("""{"experiment":"E0","variant":"v","map":"m","frames":0,"workers":9}""")]
     [InlineData("""{"experiment":"E0","variant":"v","map":"m","frames":100,"workers":0}""")]

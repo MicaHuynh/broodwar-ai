@@ -18,6 +18,17 @@ public sealed record ExperimentConfig(
         ReadCommentHandling = JsonCommentHandling.Skip,
     };
 
+    /// <summary>Map may hold one '*', for a set of maps such as one file per start position.</summary>
+    public bool AllowsMap(string fileName)
+    {
+        var star = Map.IndexOf('*');
+        if (star < 0) return fileName == Map;
+
+        return fileName.Length >= Map.Length - 1
+            && fileName.StartsWith(Map[..star], StringComparison.Ordinal)
+            && fileName.EndsWith(Map[(star + 1)..], StringComparison.Ordinal);
+    }
+
     public static ExperimentConfig Parse(string json)
     {
         var config = JsonSerializer.Deserialize<ExperimentConfig>(json, Options)
