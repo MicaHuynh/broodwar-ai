@@ -19,4 +19,7 @@ public static class UnitSnapshots
             position.y,
             worker.IsCarryingMinerals());
     }
+
+    public static WorkerMotion Motion(Unit worker) =>
+        new(worker.GetVelocityX(), worker.GetVelocityY(), worker.GetAngle(), worker.GetOrderTimer());
 }

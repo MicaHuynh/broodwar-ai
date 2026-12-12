@@ -10,7 +10,8 @@ public sealed record ExperimentConfig(
     int Frames,
     int Workers,
     int LocalSpeedMs,
-    string? EnemyRace = null) // a late attacker keeps the measurement clean
+    string? EnemyRace = null, // a late attacker keeps the measurement clean
+    bool Track = false) // also write track.csv, one row per worker per frame
 {
     private static readonly JsonSerializerOptions Options = new()
     {

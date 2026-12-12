@@ -108,6 +108,10 @@ public sealed class MiningExperiment
         }
 
         var snapshot = UnitSnapshots.Of(worker);
+        if (_config.Track)
+            _log.AddRow("track.csv", TrackCsv.Header,
+                TrackCsv.Row(_log.RunId, frame, patch.Patch.Id, snapshot, UnitSnapshots.Motion(worker)));
+
         var line = _events.Observe(frame, snapshot, gathered);
         if (line != null) _log.AddEvent(line);
 
