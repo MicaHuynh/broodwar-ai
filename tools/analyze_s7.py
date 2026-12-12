@@ -57,6 +57,20 @@ def measure(part):
     return len(part) - 1, length, straight, off
 
 
+def mining_frames(run):
+    """Mean frames from the start of mining until the minerals are picked up."""
+    folder = RAW / run.run_id
+    patches = pd.read_csv(folder / "patches.csv")
+    patch = patches.loc[patches["dist_rank"] == FIELD, "patch_id"].iloc[0]
+    track = pd.read_csv(folder / "track.csv")
+    track = track[track["patch_id"] == patch].reset_index(drop=True)
+    mining = (track["order"] == "MiningMinerals").to_numpy()
+    carrying = track["carrying"].to_numpy()
+    starts = np.flatnonzero(mining[1:] & ~mining[:-1]) + 1
+    pickups = np.flatnonzero((carrying[:-1] == 0) & (carrying[1:] == 1)) + 1
+    return np.mean([pickups[pickups > s][0] - s for s in starts if (pickups > s).any()])
+
+
 def draw(examples, name):
     figure, axes = plt.subplots(figsize=(6, 5))
     for label, part in examples.items():
@@ -81,10 +95,10 @@ def main():
         parts = list(paths(run))
         arrive, length, straight, off = np.array([measure(p) for p in parts]).mean(axis=0)
         trip = trips[(trips["variant"] == run.variant) & (trips["rank"] == FIELD)]["trip_frames"]
-        rows.append((run.variant, run.gathered, len(trip), trip.mean(), arrive, length, straight, off))
+        rows.append((run.variant, run.gathered, len(trip), trip.mean(), arrive, mining_frames(run), length, straight, off))
         examples[run.variant] = parts[len(parts) // 2]
 
-    table = pd.DataFrame(rows, columns=["variant", "minerals", "trips", "trip_mean", "arrive_frames",
+    table = pd.DataFrame(rows, columns=["variant", "minerals", "trips", "trip_mean", "arrive_frames", "mining_frames",
                                         "path_px", "straight_px", "off_line_px"]).set_index("variant")
     table = table.sort_values("trip_mean")
     OUT.mkdir(parents=True, exist_ok=True)
