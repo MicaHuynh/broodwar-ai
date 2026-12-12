@@ -23,6 +23,7 @@ public sealed class MiningExperiment : IExperiment
     private readonly WorkerEventTracker _events;
     private readonly TripTracker _trips = new();
     private readonly CargoWatcher _cargo = new();
+    private readonly DetourTracker _detours = new();
     private readonly HashSet<int> _returnPending = new();
     private readonly Dictionary<int, PatchMetrics> _assigned = new();
     private readonly Dictionary<int, Unit> _minerals = new();
@@ -91,6 +92,7 @@ public sealed class MiningExperiment : IExperiment
         _events.Forget(unitId);
         _trips.Forget(unitId);
         _cargo.Forget(unitId);
+        _detours.Finish(unitId);
         _returnPending.Remove(unitId);
         _assigned.Remove(unitId);
         _lastCommandFrame.Remove(unitId);
@@ -126,6 +128,8 @@ public sealed class MiningExperiment : IExperiment
             _log.AddRow("trips.csv", TripCsv.Header, TripCsv.Row(_log.RunId, _base.StartId, patch, trip));
 
         var change = _cargo.Observe(id, snapshot.Carrying);
+        if (_config.Detour is { } detour && Detour(worker, patch, snapshot, detour, change, frame, gathered)) return;
+
         // The game refuses the order while the mining animation cannot be interrupted,
         // so it is tried every frame until it is accepted.
         if (change == CargoChange.PickedUp && _config.ReturnOnPickup) _returnPending.Add(id);
@@ -146,6 +150,35 @@ public sealed class MiningExperiment : IExperiment
         if (!MineralLock.NeedsGather(snapshot, patch.Patch.Id, worker.IsIdle())) return;
         if (_lastCommandFrame.TryGetValue(id, out var last) && frame - last < CommandCooldownFrames) return;
         if (worker.Gather(_minerals[patch.Patch.Id])) Commanded(frame, snapshot, gathered);
+    }
+
+    /// <returns>True while the detour owns the worker, so no other order is given.</returns>
+    private bool Detour(Unit worker, PatchMetrics home, WorkerSnapshot snapshot, DetourSettings detour,
+        CargoChange change, int frame, int gathered)
+    {
+        var id = snapshot.WorkerId;
+        if (change == CargoChange.Delivered)
+        {
+            var sent = detour.ViaPatchRank is { } rank
+                ? worker.Gather(_minerals[_base.Patches[rank - 1].Patch.Id])
+                : worker.Move(new Position(snapshot.X + detour.MoveX, snapshot.Y + detour.MoveY));
+            if (!sent) return false;
+
+            _detours.Start(id, snapshot.X, snapshot.Y, frame);
+            Commanded(frame, snapshot, gathered);
+            return true;
+        }
+
+        if (!_detours.IsOnDetour(id)) return false;
+
+        if (_detours.ShouldResume(id, snapshot.X, snapshot.Y, frame, detour.ResumePixels)
+            && worker.Gather(_minerals[home.Patch.Id]))
+        {
+            _detours.Finish(id);
+            Commanded(frame, snapshot, gathered);
+        }
+
+        return true;
     }
 
     private void Commanded(int frame, WorkerSnapshot worker, int gathered)

@@ -15,7 +15,8 @@ public sealed record ExperimentConfig(
     bool RegatherOnDelivery = false, // order the gather again in the frame the minerals are delivered
     bool ReturnOnPickup = false, // order the return in the frame the minerals are picked up
     StallSettings? Stall = null, // set for the departure stall test instead of mining
-    int FirstPatchRank = 1) // the first worker takes this field, counted from the nearest
+    int FirstPatchRank = 1, // the first worker takes this field, counted from the nearest
+    DetourSettings? Detour = null) // extra orders at delivery, see DetourSettings
 {
     private static readonly JsonSerializerOptions Options = new()
     {

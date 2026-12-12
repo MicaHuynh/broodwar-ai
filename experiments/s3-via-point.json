@@ -1,0 +1,19 @@
+{
+  // S3: at delivery move to a point away from the Nexus, then gather again once the probe has moved.
+  "experiment": "S3",
+  "variant": "detour-via-point",
+  "map": "CircuitBreaker-lab-*.scx",
+  "frames": 4500,
+  "workers": 1,
+  "firstPatchRank": 5,
+  "localSpeedMs": 0,
+  "track": true,
+  "detour": { "moveX": 32, "moveY": 32, "resumePixels": 2 },
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "5h": 1 },
+  "enemyRace": "Terran",
+
+  // Fixed before the run: a detour works if the median trip is at least 5 frames shorter than
+  // without it (s2-field5, same bot) and it brings in no fewer minerals.
+  "thresholds": { "keepTripFramesSaved": 5 }
+}

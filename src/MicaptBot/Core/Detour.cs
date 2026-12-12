@@ -1,0 +1,32 @@
+namespace MicaptBot.Core;
+
+/// <summary>
+/// A short detour ordered when the minerals are delivered, to get round the stall at departure.
+/// </summary>
+/// <param name="ViaPatchRank">Gather this other field first (distance rank). Probes on a gather order do not collide.</param>
+/// <param name="MoveX">Used without a via field: move this far from the delivery spot first.</param>
+/// <param name="ResumePixels">Order the own field again once the probe is this far from the delivery spot.</param>
+public sealed record DetourSettings(int? ViaPatchRank = null, int MoveX = 0, int MoveY = 0, int ResumePixels = 2);
+
+/// <summary>Remembers which workers are on a detour and tells when to send them back.</summary>
+public sealed class DetourTracker
+{
+    // Send the worker back even if it has not moved, so a failed detour cannot strand it.
+    private const int TimeoutFrames = 48;
+
+    private readonly Dictionary<int, (int X, int Y, int Frame)> _started = new();
+
+    public void Start(int workerId, int x, int y, int frame) => _started[workerId] = (x, y, frame);
+
+    public bool IsOnDetour(int workerId) => _started.ContainsKey(workerId);
+
+    public bool ShouldResume(int workerId, int x, int y, int frame, int resumePixels)
+    {
+        if (!_started.TryGetValue(workerId, out var start)) return false;
+
+        double dx = x - start.X, dy = y - start.Y;
+        return Math.Sqrt((dx * dx) + (dy * dy)) >= resumePixels || frame - start.Frame >= TimeoutFrames;
+    }
+
+    public void Finish(int workerId) => _started.Remove(workerId);
+}
