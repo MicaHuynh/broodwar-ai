@@ -16,7 +16,8 @@ public sealed record ExperimentConfig(
     bool ReturnOnPickup = false, // order the return in the frame the minerals are picked up
     StallSettings? Stall = null, // set for the departure stall test instead of mining
     int FirstPatchRank = 1, // the first worker takes this field, counted from the nearest
-    DetourSettings? Detour = null) // extra orders at delivery, see DetourSettings
+    DetourSettings? Detour = null, // extra orders at delivery, see DetourSettings
+    bool LockMinerals = true) // false leaves the game's own behaviour after the first order
 {
     private static readonly JsonSerializerOptions Options = new()
     {

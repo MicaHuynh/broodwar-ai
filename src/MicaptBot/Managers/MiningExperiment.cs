@@ -5,7 +5,7 @@ using MicaptBot.Logging;
 namespace MicaptBot.Managers;
 
 /// <summary>
-/// Builds up to the configured number of workers, locks one to each mineral field
+/// Builds up to the configured number of workers, spreads them over the mineral fields
 /// (nearest first), records every trip and leaves the match at the configured frame.
 /// E0 measures with this; E5 adds extra commands through the config flags.
 /// </summary>
@@ -33,7 +33,6 @@ public sealed class MiningExperiment : IExperiment
     private readonly string _mapHash;
     private readonly string _race;
 
-    private int _nextPatch;
     private int _lastTrainFrame;
     private int _commands;
     private int? _gathered2000, _gathered4000, _frame500, _frame1000;
@@ -55,7 +54,6 @@ public sealed class MiningExperiment : IExperiment
 
         _startClock = BaseSurvey.DescribeBase(game, _base).Clock;
         foreach (var mineral in _base.Base.Minerals) _minerals[mineral.Unit.GetID()] = mineral.Unit;
-        _nextPatch = config.FirstPatchRank - 1;
         WritePatches(game);
     }
 
@@ -151,6 +149,7 @@ public sealed class MiningExperiment : IExperiment
             return;
         }
 
+        if (!_config.LockMinerals && !worker.IsIdle()) return;
         if (!MineralLock.NeedsGather(snapshot, patch.Patch.Id, worker.IsIdle())) return;
         if (_lastCommandFrame.TryGetValue(id, out var last) && frame - last < CommandCooldownFrames) return;
         if (worker.Gather(_minerals[patch.Patch.Id])) Commanded(frame, snapshot, gathered);
@@ -232,8 +231,12 @@ public sealed class MiningExperiment : IExperiment
     private PatchMetrics? Assign(Unit worker)
     {
         var id = worker.GetID();
-        if (_assigned.Count < _config.Workers && _nextPatch < _base.Patches.Count)
-            return _assigned[id] = _base.Patches[_nextPatch++];
+        if (_assigned.Count < _config.Workers)
+        {
+            var workers = new int[_base.Patches.Count];
+            foreach (var taken in _assigned.Values) workers[taken.DistanceRank - 1]++;
+            return _assigned[id] = _base.Patches[PatchPicker.Pick(workers, _config.FirstPatchRank - 1)];
+        }
 
         var depot = new Position(_base.Depot.CenterX, _base.Depot.CenterY);
         worker.Move(BaseGeometry.Opposite(depot, StartBases.MineralCenter(_base.Patches), BenchDistance));
