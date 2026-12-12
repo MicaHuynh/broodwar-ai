@@ -6,6 +6,8 @@
   "frames": 4500,
   "workers": 9,
   "localSpeedMs": 0,
+  // Terran attacks much later than Zerg; a run with the enemy in sight is not used.
+  "enemyRace": "Terran",
 
   // Fixed before looking at any data. Changing them needs a note in docs/decisions/.
   "thresholds": {

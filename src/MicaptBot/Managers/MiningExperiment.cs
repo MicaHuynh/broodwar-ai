@@ -33,6 +33,8 @@ public sealed class MiningExperiment
     private int _commands;
     private int? _gathered2000, _gathered4000, _frame500, _frame1000;
     private bool _finished;
+    private int? _enemySeenFrame;
+    private readonly string _enemyRace;
 
     public MiningExperiment(Game game, RunLog log, ExperimentConfig config)
     {
@@ -41,6 +43,7 @@ public sealed class MiningExperiment
         _events = new WorkerEventTracker(log.RunId);
         _mapHash = game.MapHash();
         _race = game.Self().GetRace().ToString();
+        _enemyRace = game.Enemy()?.GetRace().ToString() ?? "";
         _base = StartBases.Read(game).FirstOrDefault(b => b.IsOwn)
             ?? throw new InvalidOperationException("No base found at our start position");
 
@@ -73,6 +76,9 @@ public sealed class MiningExperiment
         Finish(frame, gathered, complete: true);
         game.LeaveGame();
     }
+
+    /// <summary>A run in which the enemy showed up is kept, but flagged in runs.csv.</summary>
+    public void EnemySeen(int frame) => _enemySeenFrame ??= frame;
 
     public void Forget(int unitId)
     {
@@ -157,7 +163,7 @@ public sealed class MiningExperiment
         var summary = new RunSummary(
             _log.RunId, _config.Experiment, _config.Variant, _mapHash, _base.StartId, _race,
             _config.Workers, frame, complete, _gathered2000, _gathered4000, gathered, _frame500, _frame1000,
-            _trips.Deliveries, _commands, _log.BotVersion, _log.GitDirty);
+            _trips.Deliveries, _commands, _log.BotVersion, _log.GitDirty, _enemyRace, _enemySeenFrame);
 
         _log.AddRow("runs.csv", RunSummary.Header, summary.Row());
         _log.Flush();

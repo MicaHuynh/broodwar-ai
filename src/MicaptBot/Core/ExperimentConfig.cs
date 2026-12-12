@@ -9,7 +9,8 @@ public sealed record ExperimentConfig(
     string Map,
     int Frames,
     int Workers,
-    int LocalSpeedMs)
+    int LocalSpeedMs,
+    string? EnemyRace = null) // a late attacker keeps the measurement clean
 {
     private static readonly JsonSerializerOptions Options = new()
     {

@@ -20,6 +20,7 @@ public sealed class Bot : DefaultBWListener
     private MiningExperiment? _experiment;
     private FrameTimer _timer = new();
     private int _finishedRuns;
+    private bool _enemySeen;
 
     public Bot(BotOptions options) => _options = options;
 
@@ -44,12 +45,21 @@ public sealed class Bot : DefaultBWListener
         _recorder = null;
         _survey = null;
         _experiment = null;
+        _enemySeen = false;
         _timer = new FrameTimer();
 
         var expectedMap = _options.Experiment?.Map;
         if (expectedMap != null && expectedMap != _game.MapFileName())
         {
             Console.Error.WriteLine($"Experiment needs map {expectedMap}, but {_game.MapFileName()} is loaded.");
+            return;
+        }
+
+        var expectedEnemy = _options.Experiment?.EnemyRace;
+        var enemy = _game.Enemy()?.GetRace().ToString();
+        if (expectedEnemy != null && expectedEnemy != enemy)
+        {
+            Console.Error.WriteLine($"Experiment needs a {expectedEnemy} opponent, but it is {enemy ?? "missing"}.");
             return;
         }
 
@@ -81,8 +91,20 @@ public sealed class Bot : DefaultBWListener
         _timer.Record(frame, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
     }
 
+    // An enemy near our base spoils a measurement, so run.txt records that it happened.
+    public override void OnUnitShow(Unit unit)
+    {
+        if (_log == null || _enemySeen || !unit.GetPlayer().IsEnemy(_game.Self())) return;
+
+        _enemySeen = true;
+        _experiment?.EnemySeen(_game.GetFrameCount());
+        _log.AddRunLines($"enemy_seen_frame={_game.GetFrameCount()}", $"enemy_seen_type={unit.GetUnitType()}");
+    }
+
     public override void OnUnitDestroy(Unit unit)
     {
+        if (_log != null && unit.GetPlayer().GetID() == _game.Self().GetID())
+            _log.AddRunLines($"lost_unit={unit.GetUnitType()} frame={_game.GetFrameCount()}");
         _recorder?.Forget(unit.GetID());
         _experiment?.Forget(unit.GetID());
     }
@@ -95,6 +117,7 @@ public sealed class Bot : DefaultBWListener
             Console.WriteLine($"Match ended at frame {_game.GetFrameCount()}. Orders seen: {string.Join(", ", _recorder.SeenOrders)}");
         _survey?.Finish();
         _experiment?.EndEarly(_game);
+        _log.AddRunLines($"winner={(isWinner ? 1 : 0)}");
         _log.Finish(_game.GetFrameCount(), _timer);
         _log.Dispose();
         _log = null;

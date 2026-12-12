@@ -5,5 +5,7 @@
   "map": "(4)Circuit Breaker.scx",
   "frames": 4500,
   "workers": 1,
-  "localSpeedMs": 0
+  "localSpeedMs": 0,
+  // Terran attacks much later than Zerg; a run with the enemy in sight is not used.
+  "enemyRace": "Terran"
 }
