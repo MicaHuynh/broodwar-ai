@@ -1,0 +1,174 @@
+using BWAPI.NET;
+using MicaptBot.Core;
+using MicaptBot.Logging;
+
+namespace MicaptBot.Managers;
+
+/// <summary>
+/// E0: builds up to the configured number of workers, locks one to each mineral field
+/// (nearest first), records every trip and leaves the match at the configured frame.
+/// </summary>
+public sealed class MiningExperiment
+{
+    private const int CommandCooldownFrames = 8;
+    private const int WorkerCost = 50;
+
+    // Workers that are not needed wait this far from the depot.
+    private const int BenchDistance = 8 * 32;
+
+    private readonly ExperimentConfig _config;
+    private readonly RunLog _log;
+    private readonly StartBase _base;
+    private readonly WorkerEventTracker _events;
+    private readonly TripTracker _trips = new();
+    private readonly Dictionary<int, PatchMetrics> _assigned = new();
+    private readonly Dictionary<int, Unit> _minerals = new();
+    private readonly Dictionary<int, int> _lastCommandFrame = new();
+    private readonly HashSet<int> _benched = new();
+    private readonly string _mapHash;
+    private readonly string _race;
+
+    private int _nextPatch;
+    private int _lastTrainFrame;
+    private int _commands;
+    private int? _gathered2000, _gathered4000, _frame500, _frame1000;
+    private bool _finished;
+
+    public MiningExperiment(Game game, RunLog log, ExperimentConfig config)
+    {
+        _config = config;
+        _log = log;
+        _events = new WorkerEventTracker(log.RunId);
+        _mapHash = game.MapHash();
+        _race = game.Self().GetRace().ToString();
+        _base = StartBases.Read(game).FirstOrDefault(b => b.IsOwn)
+            ?? throw new InvalidOperationException("No base found at our start position");
+
+        foreach (var mineral in _base.Base.Minerals) _minerals[mineral.Unit.GetID()] = mineral.Unit;
+        WritePatches(game);
+    }
+
+    public void OnFrame(Game game)
+    {
+        if (_finished) return;
+
+        var self = game.Self();
+        var frame = game.GetFrameCount();
+        var gathered = self.GatheredMinerals();
+        var workerCount = 0;
+
+        foreach (var unit in self.GetUnits())
+        {
+            if (!unit.GetUnitType().IsWorker()) continue;
+
+            workerCount++;
+            if (unit.IsCompleted()) Handle(unit, frame, gathered);
+        }
+
+        if (workerCount < _config.Workers) Train(self, frame);
+        Track(frame, gathered);
+
+        if (frame < _config.Frames) return;
+
+        Finish(frame, gathered, complete: true);
+        game.LeaveGame();
+    }
+
+    public void Forget(int unitId)
+    {
+        _events.Forget(unitId);
+        _trips.Forget(unitId);
+        _assigned.Remove(unitId);
+        _lastCommandFrame.Remove(unitId);
+    }
+
+    /// <summary>Writes runs.csv if the match ended before the configured frame.</summary>
+    public void EndEarly(Game game)
+    {
+        if (!_finished) Finish(game.GetFrameCount(), game.Self().GatheredMinerals(), complete: false);
+    }
+
+    private void Handle(Unit worker, int frame, int gathered)
+    {
+        var id = worker.GetID();
+        if (!_assigned.TryGetValue(id, out var patch))
+        {
+            if (_benched.Contains(id)) return;
+
+            patch = Assign(worker);
+            if (patch == null) return;
+        }
+
+        var snapshot = UnitSnapshots.Of(worker);
+        var line = _events.Observe(frame, snapshot, gathered);
+        if (line != null) _log.AddEvent(line);
+
+        var trip = _trips.Observe(frame, snapshot, patch.Patch.Id);
+        if (trip != null)
+            _log.AddRow("trips.csv", TripCsv.Header, TripCsv.Row(_log.RunId, _base.StartId, patch, trip));
+
+        if (!MineralLock.NeedsGather(snapshot, patch.Patch.Id, worker.IsIdle())) return;
+        if (_lastCommandFrame.TryGetValue(id, out var last) && frame - last < CommandCooldownFrames) return;
+        if (!worker.Gather(_minerals[patch.Patch.Id])) return;
+
+        _lastCommandFrame[id] = frame;
+        _commands++;
+        _log.AddEvent(_events.Format(frame, "command", snapshot, gathered));
+    }
+
+    /// <returns>The patch now assigned to the worker, or null when it was sent to wait.</returns>
+    private PatchMetrics? Assign(Unit worker)
+    {
+        var id = worker.GetID();
+        if (_assigned.Count < _config.Workers && _nextPatch < _base.Patches.Count)
+            return _assigned[id] = _base.Patches[_nextPatch++];
+
+        var depot = new Position(_base.Depot.CenterX, _base.Depot.CenterY);
+        worker.Move(BaseGeometry.Opposite(depot, StartBases.MineralCenter(_base.Patches), BenchDistance));
+        _benched.Add(id);
+        return null;
+    }
+
+    private void Train(Player self, int frame)
+    {
+        if (self.Minerals() < WorkerCost || frame - _lastTrainFrame < CommandCooldownFrames) return;
+
+        var depotType = self.GetRace().GetResourceDepot();
+        foreach (var unit in self.GetUnits())
+        {
+            if (unit.GetUnitType() != depotType || unit.IsTraining()) continue;
+
+            if (unit.Train(self.GetRace().GetWorker())) _lastTrainFrame = frame;
+            return;
+        }
+    }
+
+    private void Track(int frame, int gathered)
+    {
+        if (frame >= 2000) _gathered2000 ??= gathered;
+        if (frame >= 4000) _gathered4000 ??= gathered;
+        if (gathered >= 500) _frame500 ??= frame;
+        if (gathered >= 1000) _frame1000 ??= frame;
+    }
+
+    private void Finish(int frame, int gathered, bool complete)
+    {
+        _finished = true;
+        var summary = new RunSummary(
+            _log.RunId, _config.Experiment, _config.Variant, _mapHash, _base.StartId, _race,
+            _config.Workers, frame, complete, _gathered2000, _gathered4000, gathered, _frame500, _frame1000,
+            _trips.Deliveries, _commands, _log.BotVersion, _log.GitDirty);
+
+        _log.AddRow("runs.csv", RunSummary.Header, summary.Row());
+        _log.Flush();
+        Console.WriteLine(
+            $"{_config.Experiment}/{_config.Variant}: frame {frame}, gathered {gathered}, expected {summary.GatheredExpected}");
+    }
+
+    private void WritePatches(Game game)
+    {
+        var csv = new SurveyCsv(game.MapFileName(), _mapHash, _log.RunId);
+        var row = BaseSurvey.DescribeBase(game, _base);
+        _log.WriteCsv("patches.csv", SurveyCsv.PatchesHeader, _base.Patches.Select(p => csv.Patch(row, p)));
+    }
+}

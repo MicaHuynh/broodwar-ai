@@ -49,7 +49,7 @@ public sealed class WorkerRecorder
 
     private void Record(int frame, Unit worker, int gathered)
     {
-        var snapshot = Snapshot(worker);
+        var snapshot = UnitSnapshots.Of(worker);
         var seenBefore = _tracker.SeenOrders.Count;
         var line = _tracker.Observe(frame, snapshot, gathered);
         if (line != null) _log.AddEvent(line);
@@ -65,7 +65,7 @@ public sealed class WorkerRecorder
         if (mineral == null || !worker.Gather(mineral)) return;
 
         _lastCommandFrame[id] = frame;
-        _log.AddEvent(_tracker.Format(frame, "command", Snapshot(worker), gathered));
+        _log.AddEvent(_tracker.Format(frame, "command", UnitSnapshots.Of(worker), gathered));
     }
 
     private static Unit? FindNearestMineral(Game game, Unit worker)
@@ -82,19 +82,5 @@ public sealed class WorkerRecorder
         }
 
         return nearest;
-    }
-
-    private static WorkerSnapshot Snapshot(Unit worker)
-    {
-        var target = worker.GetOrderTarget();
-        var position = worker.GetPosition();
-        return new WorkerSnapshot(
-            worker.GetID(),
-            worker.GetOrder().ToString(),
-            target?.GetID() ?? -1,
-            target?.GetUnitType().ToString() ?? "",
-            position.x,
-            position.y,
-            worker.IsCarryingMinerals());
     }
 }

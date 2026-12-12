@@ -11,20 +11,17 @@ public sealed class Bot : DefaultBWListener
     private const int LocalSpeedMs = 20; // 0 = as fast as possible, 42 = Fastest
     private const int FlushIntervalFrames = 240;
 
-    private readonly bool _debug;
-    private readonly bool _survey;
+    private readonly BotOptions _options;
     private BWClient _client = null!;
     private Game _game = null!;
     private RunLog? _log;
-    private WorkerRecorder? _workers;
-    private BaseSurvey? _baseSurvey;
+    private WorkerRecorder? _recorder;
+    private BaseSurvey? _survey;
+    private MiningExperiment? _experiment;
     private FrameTimer _timer = new();
+    private int _finishedRuns;
 
-    public Bot(bool debug, bool survey)
-    {
-        _debug = debug;
-        _survey = survey;
-    }
+    public Bot(BotOptions options) => _options = options;
 
     public void Run()
     {
@@ -39,14 +36,27 @@ public sealed class Bot : DefaultBWListener
     public override void OnStart()
     {
         _game = _client.Game;
-        _game.SetLocalSpeed(LocalSpeedMs);
+        _game.SetLocalSpeed(_options.Experiment?.LocalSpeedMs ?? LocalSpeedMs);
         _game.EnableFlag(Flag.UserInput); // keep mouse input available while debugging
 
         _log?.Dispose();
-        _log = new RunLog(DescribeRun());
-        _workers = _survey ? null : new WorkerRecorder(_log, _debug);
-        _baseSurvey = _survey ? new BaseSurvey(_game, _log) : null;
+        _log = null;
+        _recorder = null;
+        _survey = null;
+        _experiment = null;
         _timer = new FrameTimer();
+
+        var expectedMap = _options.Experiment?.Map;
+        if (expectedMap != null && expectedMap != _game.MapFileName())
+        {
+            Console.Error.WriteLine($"Experiment needs map {expectedMap}, but {_game.MapFileName()} is loaded.");
+            return;
+        }
+
+        _log = new RunLog(DescribeRun());
+        if (_options.Experiment is { } config) _experiment = new MiningExperiment(_game, _log, config);
+        else if (_options.Survey) _survey = new BaseSurvey(_game, _log);
+        else _recorder = new WorkerRecorder(_log, _options.Debug);
         Console.WriteLine($"Match started: {_game.MapFileName()}, logging to {_log.Folder}");
     }
 
@@ -56,9 +66,10 @@ public sealed class Bot : DefaultBWListener
         var frame = _game.GetFrameCount();
         try
         {
-            _workers?.OnFrame(_game);
-            _baseSurvey?.OnFrame(_game);
-            if (_debug) _game.DrawTextScreen(10, 10, $"MicaptBot | frame {frame}");
+            _recorder?.OnFrame(_game);
+            _survey?.OnFrame(_game);
+            _experiment?.OnFrame(_game);
+            if (_options.Debug) _game.DrawTextScreen(10, 10, $"MicaptBot | frame {frame}");
             if (frame % FlushIntervalFrames == 0) _log?.Flush();
         }
         catch (Exception ex)
@@ -70,18 +81,28 @@ public sealed class Bot : DefaultBWListener
         _timer.Record(frame, Stopwatch.GetElapsedTime(started).TotalMilliseconds);
     }
 
-    public override void OnUnitDestroy(Unit unit) => _workers?.Forget(unit.GetID());
+    public override void OnUnitDestroy(Unit unit)
+    {
+        _recorder?.Forget(unit.GetID());
+        _experiment?.Forget(unit.GetID());
+    }
 
     public override void OnEnd(bool isWinner)
     {
-        if (_workers != null)
-            Console.WriteLine($"Match ended at frame {_game.GetFrameCount()}. Orders seen: {string.Join(", ", _workers.SeenOrders)}");
-        _baseSurvey?.Finish();
-        _log?.Finish(_game.GetFrameCount(), _timer);
-        _log?.Dispose();
+        if (_log == null) return;
+
+        if (_recorder != null)
+            Console.WriteLine($"Match ended at frame {_game.GetFrameCount()}. Orders seen: {string.Join(", ", _recorder.SeenOrders)}");
+        _survey?.Finish();
+        _experiment?.EndEarly(_game);
+        _log.Finish(_game.GetFrameCount(), _timer);
+        _log.Dispose();
         _log = null;
-        _workers = null;
-        _baseSurvey = null;
+
+        if (_experiment == null || ++_finishedRuns < _options.Runs) return;
+
+        Console.WriteLine($"Finished {_finishedRuns} run(s). Exiting.");
+        Environment.Exit(0);
     }
 
     private RunInfo DescribeRun()
@@ -93,13 +114,14 @@ public sealed class Bot : DefaultBWListener
             if (unit.GetUnitType().IsWorker()) workers++;
         }
 
+        var config = _options.Experiment;
         return new RunInfo(
             _game.MapFileName(),
             _game.MapHash(),
             self.GetRace().ToString(),
             self.GetStartLocation().ToString() ?? "",
-            Experiment: _survey ? "base-survey" : "order-recording",
-            Variant: "default",
-            workers);
+            Experiment: config?.Experiment ?? (_options.Survey ? "base-survey" : "order-recording"),
+            Variant: config?.Variant ?? "default",
+            config?.Workers ?? workers);
     }
 }

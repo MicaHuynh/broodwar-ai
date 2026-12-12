@@ -8,10 +8,12 @@ namespace MicaptBot.Logging;
 public sealed class RunLog : IDisposable
 {
     private readonly string _runFile;
-    private BufferedLineWriter? _events;
+    private readonly Dictionary<string, BufferedLineWriter> _writers = new();
 
     public string RunId { get; }
     public string Folder { get; }
+    public string BotVersion { get; } = ReadVersion();
+    public string GitDirty { get; } = ReadMetadata("GitDirty");
 
     public RunLog(RunInfo info)
     {
@@ -30,20 +32,22 @@ public sealed class RunLog : IDisposable
             $"experiment={info.Experiment}",
             $"variant={info.Variant}",
             $"workers={info.Workers}",
-            $"bot={ReadVersion()}",
-            $"git_dirty={ReadMetadata("GitDirty")}");
+            $"bot={BotVersion}",
+            $"git_dirty={GitDirty}");
     }
 
-    /// <summary>Adds a line to events.csv, creating the file on the first call.</summary>
-    public void AddEvent(string line)
+    public void AddEvent(string line) => AddRow("events.csv", WorkerEventTracker.Header, line);
+
+    /// <summary>Buffers a CSV row; the file is created with its header on the first one.</summary>
+    public void AddRow(string fileName, string header, string row)
     {
-        if (_events == null)
+        if (!_writers.TryGetValue(fileName, out var writer))
         {
-            _events = new BufferedLineWriter(CreateNew("events.csv"));
-            _events.Add(WorkerEventTracker.Header);
+            _writers[fileName] = writer = new BufferedLineWriter(CreateNew(fileName));
+            writer.Add(header);
         }
 
-        _events.Add(line);
+        writer.Add(row);
     }
 
     /// <summary>Writes a whole CSV file at once. Meant for one-off results, not for every frame.</summary>
@@ -56,7 +60,10 @@ public sealed class RunLog : IDisposable
 
     public void AddRunLines(params string[] lines) => File.AppendAllLines(_runFile, lines);
 
-    public void Flush() => _events?.Flush();
+    public void Flush()
+    {
+        foreach (var writer in _writers.Values) writer.Flush();
+    }
 
     public void Finish(int frames, FrameTimer timer)
     {
@@ -65,7 +72,22 @@ public sealed class RunLog : IDisposable
             $"frames={frames}\nslowest_frame_ms={timer.SlowestMs:F1}\nslowest_frame={timer.SlowestFrame}\nslow_frames={timer.SlowFrames}"));
     }
 
-    public void Dispose() => _events?.Dispose();
+    public void Dispose()
+    {
+        foreach (var writer in _writers.Values) writer.Dispose();
+    }
+
+    public static string FindRepoRoot()
+    {
+        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
+        {
+            if (File.Exists(Path.Combine(dir.FullName, "MicaptBot.slnx")))
+                return dir.FullName;
+        }
+
+        Console.Error.WriteLine($"Repo root not found; using the executable's folder: {AppContext.BaseDirectory}");
+        return AppContext.BaseDirectory;
+    }
 
     private StreamWriter CreateNew(string fileName) =>
         new(new FileStream(Path.Combine(Folder, fileName), FileMode.CreateNew, FileAccess.Write, FileShare.Read));
@@ -77,16 +99,4 @@ public sealed class RunLog : IDisposable
     private static string ReadMetadata(string key) => typeof(RunLog).Assembly
         .GetCustomAttributes<AssemblyMetadataAttribute>()
         .FirstOrDefault(a => a.Key == key)?.Value ?? "unknown";
-
-    private static string FindRepoRoot()
-    {
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
-        {
-            if (File.Exists(Path.Combine(dir.FullName, "MicaptBot.slnx")))
-                return dir.FullName;
-        }
-
-        Console.Error.WriteLine($"Repo root not found; writing data next to the executable: {AppContext.BaseDirectory}");
-        return AppContext.BaseDirectory;
-    }
 }
