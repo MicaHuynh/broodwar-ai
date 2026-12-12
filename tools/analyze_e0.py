@@ -47,14 +47,14 @@ def exclusion_reason(run, commit):
     return ""
 
 
-def load(commit):
-    """All E0 matches on the test maps, and the trips of those that can be used."""
+def load(commit, experiment="E0"):
+    """All matches of an experiment on the test maps, and the trips of those that can be used."""
     runs, trips = [], []
     for folder in sorted(RAW.iterdir()):
         info = dict(
             line.split("=", 1) for line in (folder / "run.txt").read_text().splitlines() if "=" in line
         ) if (folder / "run.txt").exists() else {}
-        if info.get("experiment") != "E0" or not info.get("variant", "").endswith("-lab"):
+        if info.get("experiment") != experiment or not info.get("variant", "").endswith("-lab"):
             continue
         if not (folder / "runs.csv").exists():
             runs.append({"run_id": folder.name, "variant": info["variant"], "excluded": "no runs.csv"})

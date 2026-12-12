@@ -23,6 +23,7 @@ public sealed class MiningExperiment
     private readonly WorkerEventTracker _events;
     private readonly TripTracker _trips = new();
     private readonly CargoWatcher _cargo = new();
+    private readonly HashSet<int> _returnPending = new();
     private readonly Dictionary<int, PatchMetrics> _assigned = new();
     private readonly Dictionary<int, Unit> _minerals = new();
     private readonly Dictionary<int, int> _lastCommandFrame = new();
@@ -89,6 +90,7 @@ public sealed class MiningExperiment
         _events.Forget(unitId);
         _trips.Forget(unitId);
         _cargo.Forget(unitId);
+        _returnPending.Remove(unitId);
         _assigned.Remove(unitId);
         _lastCommandFrame.Remove(unitId);
     }
@@ -123,9 +125,14 @@ public sealed class MiningExperiment
             _log.AddRow("trips.csv", TripCsv.Header, TripCsv.Row(_log.RunId, _base.StartId, patch, trip));
 
         var change = _cargo.Observe(id, snapshot.Carrying);
-        if (change == CargoChange.PickedUp && _config.ReturnOnPickup)
+        // The game refuses the order while the mining animation cannot be interrupted,
+        // so it is tried every frame until it is accepted.
+        if (change == CargoChange.PickedUp && _config.ReturnOnPickup) _returnPending.Add(id);
+        if (!snapshot.Carrying) _returnPending.Remove(id);
+        if (_returnPending.Contains(id) && worker.ReturnCargo())
         {
-            if (worker.ReturnCargo()) Commanded(frame, snapshot, gathered);
+            _returnPending.Remove(id);
+            Commanded(frame, snapshot, gathered);
             return;
         }
 
