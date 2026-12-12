@@ -1,0 +1,18 @@
+{
+  // E5 pilot: order the return in the frame the minerals are picked up.
+  "experiment": "E5",
+  "variant": "lock-return-lab",
+  "map": "CircuitBreaker-lab-*.scx",
+  "frames": 4500,
+  "workers": 9,
+  "localSpeedMs": 0,
+  "track": true,
+  "returnOnPickup": true,
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "2h": 2, "5h": 2, "7h": 2, "10h": 2 },
+  "enemyRace": "Terran",
+
+  // Fixed before the run: a variant is worth a full E5 test if the minerals at the last frame
+  // are at least this much above the baseline on average and not below it at any start position.
+  "thresholds": { "keepGainPercent": 1.0 }
+}

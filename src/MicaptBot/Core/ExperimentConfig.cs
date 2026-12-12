@@ -11,7 +11,9 @@ public sealed record ExperimentConfig(
     int Workers,
     int LocalSpeedMs,
     string? EnemyRace = null, // a late attacker keeps the measurement clean
-    bool Track = false) // also write track.csv, one row per worker per frame
+    bool Track = false, // also write track.csv, one row per worker per frame
+    bool RegatherOnDelivery = false, // order the gather again in the frame the minerals are delivered
+    bool ReturnOnPickup = false) // order the return in the frame the minerals are picked up
 {
     private static readonly JsonSerializerOptions Options = new()
     {

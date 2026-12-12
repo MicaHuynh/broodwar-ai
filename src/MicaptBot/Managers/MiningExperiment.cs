@@ -5,8 +5,9 @@ using MicaptBot.Logging;
 namespace MicaptBot.Managers;
 
 /// <summary>
-/// E0: builds up to the configured number of workers, locks one to each mineral field
+/// Builds up to the configured number of workers, locks one to each mineral field
 /// (nearest first), records every trip and leaves the match at the configured frame.
+/// E0 measures with this; E5 adds extra commands through the config flags.
 /// </summary>
 public sealed class MiningExperiment
 {
@@ -21,6 +22,7 @@ public sealed class MiningExperiment
     private readonly StartBase _base;
     private readonly WorkerEventTracker _events;
     private readonly TripTracker _trips = new();
+    private readonly CargoWatcher _cargo = new();
     private readonly Dictionary<int, PatchMetrics> _assigned = new();
     private readonly Dictionary<int, Unit> _minerals = new();
     private readonly Dictionary<int, int> _lastCommandFrame = new();
@@ -86,6 +88,7 @@ public sealed class MiningExperiment
     {
         _events.Forget(unitId);
         _trips.Forget(unitId);
+        _cargo.Forget(unitId);
         _assigned.Remove(unitId);
         _lastCommandFrame.Remove(unitId);
     }
@@ -119,13 +122,29 @@ public sealed class MiningExperiment
         if (trip != null)
             _log.AddRow("trips.csv", TripCsv.Header, TripCsv.Row(_log.RunId, _base.StartId, patch, trip));
 
+        var change = _cargo.Observe(id, snapshot.Carrying);
+        if (change == CargoChange.PickedUp && _config.ReturnOnPickup)
+        {
+            if (worker.ReturnCargo()) Commanded(frame, snapshot, gathered);
+            return;
+        }
+
+        if (change == CargoChange.Delivered && _config.RegatherOnDelivery)
+        {
+            if (worker.Gather(_minerals[patch.Patch.Id])) Commanded(frame, snapshot, gathered);
+            return;
+        }
+
         if (!MineralLock.NeedsGather(snapshot, patch.Patch.Id, worker.IsIdle())) return;
         if (_lastCommandFrame.TryGetValue(id, out var last) && frame - last < CommandCooldownFrames) return;
-        if (!worker.Gather(_minerals[patch.Patch.Id])) return;
+        if (worker.Gather(_minerals[patch.Patch.Id])) Commanded(frame, snapshot, gathered);
+    }
 
-        _lastCommandFrame[id] = frame;
+    private void Commanded(int frame, WorkerSnapshot worker, int gathered)
+    {
+        _lastCommandFrame[worker.WorkerId] = frame;
         _commands++;
-        _log.AddEvent(_events.Format(frame, "command", snapshot, gathered));
+        _log.AddEvent(_events.Format(frame, "command", worker, gathered));
     }
 
     /// <returns>The patch now assigned to the worker, or null when it was sent to wait.</returns>
