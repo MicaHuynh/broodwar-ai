@@ -2,7 +2,7 @@ using System.Reflection;
 
 namespace MicaptBot.Core;
 
-/// <summary>Thư mục kết quả của một trận: results/&lt;thời gian&gt;/ ở gốc repo.</summary>
+/// <summary>Output folder of one match: results/&lt;timestamp&gt;/ at the repo root.</summary>
 public sealed class RunLog : IDisposable
 {
     private readonly StreamWriter _events;
@@ -14,7 +14,7 @@ public sealed class RunLog : IDisposable
         Directory = Path.Combine(FindRepoRoot(), "results", DateTime.Now.ToString("yyyyMMdd-HHmmss"));
         System.IO.Directory.CreateDirectory(Directory);
 
-        // SDK tự gắn mã commit vào InformationalVersion ("1.0.0+<sha>").
+        // The SDK appends the commit hash to InformationalVersion ("1.0.0+<sha>").
         var version = typeof(RunLog).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
 

@@ -4,7 +4,7 @@ using MicaptBot.Managers;
 
 namespace MicaptBot;
 
-/// <summary>Nơi duy nhất nhận sự kiện BWAPI; các manager được gọi từ đây.</summary>
+/// <summary>The only place that receives BWAPI events; managers are called from here.</summary>
 public sealed class Bot : DefaultBWListener
 {
     private BWClient _client = null!;
@@ -15,14 +15,14 @@ public sealed class Bot : DefaultBWListener
     public void Run()
     {
         _client = new BWClient(this);
-        _client.StartGame(); // chờ tới khi game vào trận
+        _client.StartGame(); // blocks until a match starts
     }
 
     public override void OnStart()
     {
         _game = _client.Game;
-        _game.SetLocalSpeed(20);          // ms mỗi frame: 0 = nhanh nhất, 42 = Fastest
-        _game.EnableFlag(Flag.UserInput); // vẫn click chuột được khi debug
+        _game.SetLocalSpeed(20);          // ms per frame: 0 = as fast as possible, 42 = Fastest
+        _game.EnableFlag(Flag.UserInput); // keep mouse input available while debugging
 
         _log?.Dispose();
         _log = new RunLog(
@@ -31,7 +31,7 @@ public sealed class Bot : DefaultBWListener
             _game.Self().GetRace().ToString(),
             _game.Self().GetStartLocation().ToString() ?? "");
         _workers = new WorkerRecorder(_log);
-        Console.WriteLine($"Đã vào trận: {_game.MapFileName()}, ghi vào {_log.Directory}");
+        Console.WriteLine($"Match started: {_game.MapFileName()}, logging to {_log.Directory}");
     }
 
     public override void OnFrame()
@@ -43,7 +43,7 @@ public sealed class Bot : DefaultBWListener
         }
         catch (Exception ex)
         {
-            // Lỗi trong một frame không được làm bot dừng.
+            // An error in one frame must not stop the bot.
             Console.Error.WriteLine($"[frame {_game.GetFrameCount()}] {ex}");
         }
     }
@@ -51,7 +51,7 @@ public sealed class Bot : DefaultBWListener
     public override void OnEnd(bool isWinner)
     {
         if (_workers != null)
-            Console.WriteLine($"Hết trận ở frame {_game.GetFrameCount()}. Order đã thấy: {string.Join(", ", _workers.SeenOrders)}");
+            Console.WriteLine($"Match ended at frame {_game.GetFrameCount()}. Orders seen: {string.Join(", ", _workers.SeenOrders)}");
         _log?.Dispose();
         _log = null;
         _workers = null;

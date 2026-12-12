@@ -2,7 +2,7 @@ using System.Globalization;
 
 namespace MicaptBot.Core;
 
-/// <summary>Trạng thái của một worker tại một frame, không phụ thuộc BWAPI để test được.</summary>
+/// <summary>State of one worker at one frame, independent of BWAPI so it can be tested.</summary>
 public readonly record struct WorkerSnapshot(
     int WorkerId,
     string Order,
@@ -12,7 +12,7 @@ public readonly record struct WorkerSnapshot(
     int Y,
     bool Carrying);
 
-/// <summary>Chỉ sinh một dòng CSV khi order hoặc mục tiêu của worker thay đổi.</summary>
+/// <summary>Produces a CSV line only when a worker's order or target changes.</summary>
 public sealed class WorkerEventTracker
 {
     public const string Header = "frame,worker,event,order,target_id,target_type,x,y,carrying,gathered";
@@ -22,7 +22,7 @@ public sealed class WorkerEventTracker
 
     public IReadOnlyCollection<string> SeenOrders => _seenOrders;
 
-    /// <returns>Dòng CSV mới, hoặc null nếu không có gì đổi.</returns>
+    /// <returns>The new CSV line, or null when nothing changed.</returns>
     public string? Observe(int frame, WorkerSnapshot worker, int gathered)
     {
         var state = (worker.Order, worker.TargetId);

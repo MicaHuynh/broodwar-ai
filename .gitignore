@@ -481,7 +481,7 @@ $RECYCLE.BIN/
 # Vim temporary swap files
 *.swp
 
-# Khong bao gio commit file game cua Blizzard
+# Never commit Blizzard game files
 starcraft/
 StarCraft.exe
 *.mpq

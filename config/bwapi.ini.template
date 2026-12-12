@@ -1,16 +1,16 @@
-; Mau cau hinh, chep cac khoa nay vao C:\starcraft\bwapi-data\bwapi.ini
-; Doi chieu ten khoa voi file bwapi.ini mau di kem ban cai BWAPI.
+; Sample configuration: copy these keys into C:\starcraft\bwapi-data\bwapi.ini
+; Check key names against the sample bwapi.ini shipped with BWAPI.
 
 [ai]
-; Bot client (EXE) tu ket noi, khong load DLL
+; A client bot (EXE) connects by itself; no DLL is loaded
 ai =
 
 [auto_menu]
 auto_menu = SINGLE_PLAYER
 pause_dbg = OFF
-; Het tran tu mo tran moi
+; Start a new match automatically when one ends
 auto_restart = ON
-; Doi theo map ban co
+; Change to a map you have
 map = maps\BroodWar\AIIDE\(2)Destination.scx
 mapiteration = RANDOM
 race = Protoss

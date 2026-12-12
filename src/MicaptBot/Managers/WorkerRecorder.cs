@@ -4,8 +4,8 @@ using MicaptBot.Core;
 namespace MicaptBot.Managers;
 
 /// <summary>
-/// Bước 1 của mốc 2: cho probe rảnh đào mỏ gần nhất (hành vi mặc định của game)
-/// và ghi mọi lần đổi order để chốt cách chia pha. Chưa khóa mỏ.
+/// Milestone 2, step 1: sends idle probes to the nearest mineral field (default game behaviour)
+/// and logs every order change to settle how trips are split into phases. No mineral locking yet.
 /// </summary>
 public sealed class WorkerRecorder
 {
@@ -32,7 +32,7 @@ public sealed class WorkerRecorder
             var seenBefore = _tracker.SeenOrders.Count;
             var line = _tracker.Observe(frame, snapshot, self.GatheredMinerals());
             if (line != null) _log.WriteEvent(line);
-            if (_tracker.SeenOrders.Count > seenBefore) Console.WriteLine($"Order mới: {snapshot.Order}");
+            if (_tracker.SeenOrders.Count > seenBefore) Console.WriteLine($"New order: {snapshot.Order}");
 
             if (worker.IsIdle()) GatherNearest(game, worker, frame, self.GatheredMinerals());
         }
