@@ -6,6 +6,8 @@
   "frames": 4500,
   "workers": 1,
   "localSpeedMs": 0,
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "2h": 1, "5h": 2, "7h": 1, "10h": 1 },
   // The test maps (tools/lab_map) give the computer a lone Terran building; game_type must be USE_MAP_SETTINGS.
   "enemyRace": "Terran"
 }
