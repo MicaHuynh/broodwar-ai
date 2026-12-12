@@ -14,6 +14,9 @@ public sealed class BaseSurvey
     // Middle of the part of the 640x480 screen that the control panel does not cover.
     private const int ViewCenterX = 320;
     private const int ViewCenterY = 160;
+
+    // Far enough from the depot that no idle worker can block the spawn point.
+    private const int ClearDistance = 8 * 32;
     private readonly RunLog _log;
     private readonly SurveyCsv _csv;
     private readonly List<BaseRow> _bases = new();
@@ -22,6 +25,8 @@ public sealed class BaseSurvey
     private bool _trainingStarted;
     private bool _basesWritten;
     private Position? _camera;
+    private Position? _waitingSpot;
+    private bool _workersSentAway;
 
     public BaseSurvey(Game game, RunLog log)
     {
@@ -43,6 +48,8 @@ public sealed class BaseSurvey
 
         // Held until the survey is done, so every own mineral field is in the screenshot.
         if (_camera is { } camera) game.SetScreenPosition(camera.x, camera.y);
+        // A new worker appears elsewhere when its usual spot is taken.
+        if (!_workersSentAway) SendWorkersAway(game.Self());
         if (!_trainingStarted) _trainingStarted = TrainWorker(game.Self());
 
         foreach (var unit in game.Self().GetUnits())
@@ -96,7 +103,12 @@ public sealed class BaseSurvey
             if (isOwn)
             {
                 CheckDistances(game, patches, found);
-                if (patches.Count > 0) _camera = CameraOn(patches);
+                if (patches.Count > 0)
+                {
+                    _camera = CameraOn(patches);
+                    _waitingSpot = BaseGeometry.Opposite(
+                        new Position(depot.CenterX, depot.CenterY), MineralCenter(patches), ClearDistance);
+                }
             }
             startId++;
         }
@@ -130,11 +142,26 @@ public sealed class BaseSurvey
             patches.Count, found.Geysers.Count, Spawn: null, gas, isOwn);
     }
 
+    private void SendWorkersAway(Player self)
+    {
+        if (_waitingSpot is not { } spot) return;
+
+        foreach (var unit in self.GetUnits())
+        {
+            if (_initialWorkers.Contains(unit.GetID())) unit.Move(spot);
+        }
+
+        _workersSentAway = true;
+    }
+
+    private static Position MineralCenter(IReadOnlyList<PatchMetrics> patches) => new(
+        (patches.Min(p => p.Patch.Box.Left) + patches.Max(p => p.Patch.Box.Right)) / 2,
+        (patches.Min(p => p.Patch.Box.Top) + patches.Max(p => p.Patch.Box.Bottom)) / 2);
+
     private static Position CameraOn(IReadOnlyList<PatchMetrics> patches)
     {
-        var centerX = (patches.Min(p => p.Patch.Box.Left) + patches.Max(p => p.Patch.Box.Right)) / 2;
-        var centerY = (patches.Min(p => p.Patch.Box.Top) + patches.Max(p => p.Patch.Box.Bottom)) / 2;
-        return new Position(Math.Max(centerX - ViewCenterX, 0), Math.Max(centerY - ViewCenterY, 0));
+        var center = MineralCenter(patches);
+        return new Position(Math.Max(center.x - ViewCenterX, 0), Math.Max(center.y - ViewCenterY, 0));
     }
 
     // Compares our own distance with the game's, which needs a real depot unit.

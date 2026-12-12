@@ -1,3 +1,4 @@
+using BWAPI.NET;
 using MicaptBot.Core;
 
 namespace MicaptBot.Tests;
@@ -32,6 +33,14 @@ public class BaseGeometryTests
         Assert.Equal(angle, actual, 6);
         Assert.Equal(side, BaseGeometry.Side(actual));
         Assert.Equal(clock, BaseGeometry.Clock(actual));
+    }
+
+    [Fact]
+    public void OppositePointLiesAwayFromTheAvoidedOne()
+    {
+        var point = BaseGeometry.Opposite(new Position(1000, 1000), new Position(1300, 1400), 100);
+
+        Assert.Equal((940, 920), (point.x, point.y));
     }
 
     [Fact]

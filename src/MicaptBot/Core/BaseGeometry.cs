@@ -26,6 +26,18 @@ public static class BaseGeometry
     public static double CenterDistance(PixelBox from, PixelBox to) =>
         Math.Sqrt(Math.Pow(to.CenterX - from.CenterX, 2) + Math.Pow(to.CenterY - from.CenterY, 2));
 
+    /// <returns>The point at the given distance from the origin, on the other side from <paramref name="avoid"/>.</returns>
+    public static Position Opposite(Position origin, Position avoid, int distance)
+    {
+        double dx = origin.x - avoid.x, dy = origin.y - avoid.y;
+        var length = Math.Sqrt((dx * dx) + (dy * dy));
+        if (length == 0) return origin;
+
+        return new Position(
+            origin.x + (int)Math.Round(dx / length * distance),
+            origin.y + (int)Math.Round(dy / length * distance));
+    }
+
     /// <summary>Direction of an offset in degrees, clockwise from north (the top of the map).</summary>
     public static double Angle(double dx, double dy)
     {
