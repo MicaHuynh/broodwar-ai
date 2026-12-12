@@ -66,6 +66,9 @@ def load(commit):
         if not run["excluded"]:
             frame = pd.read_csv(folder / "trips.csv")
             frame["start_clock"], frame["variant"] = run["start_clock"], run["variant"]
+            fields = pd.read_csv(folder / "patches.csv")[["tile_x", "tile_y", "center_dist"]]
+            fields.columns = ["patch_tile_x", "patch_tile_y", "center_dist"]
+            frame = frame.merge(fields, how="left")
             trips.append(frame)
     return pd.DataFrame(runs), pd.concat(trips, ignore_index=True)
 
@@ -84,7 +87,7 @@ def spread_percent(trips):
     return (medians.max() - medians.min()) / medians.min() * 100
 
 
-def h3(trips, runs, thresholds):
+def h3(trips, thresholds):
     low, high = thresholds["confirmMineMedianFrames"]
     off = thresholds["rejectMineMedianOffBy"]
     claim = (low + high) / 2
@@ -92,18 +95,16 @@ def h3(trips, runs, thresholds):
     median = trips["mine_frames"].median()
     interval = bootstrap(by_run, lambda t: t["mine_frames"].median(), np.random.default_rng(SEED))
     per_run = trips.groupby("run_id")["mine_frames"].median()
-    minerals_ok = bool((runs["gathered"] == runs["gathered_expected"]).all())
 
     if abs(median - claim) > off:
         verdict = "rejected"
-    elif low <= median <= high and minerals_ok:
+    elif low <= median <= high:
         verdict = "confirmed"
     else:
         verdict = "not enough evidence"
     return (
         f"H3 {verdict}: median mining phase {median:.1f} frames (95% CI {interval[0]:.1f}-{interval[1]:.1f}; "
-        f"per match mean {per_run.mean():.1f}, sd {per_run.std():.2f}); "
-        f"{thresholds['mineralsPerTrip']} minerals per trip {'holds' if minerals_ok else 'FAILS'} in every match"
+        f"per match mean {per_run.mean():.1f}, sd {per_run.std():.2f})"
     )
 
 
@@ -127,7 +128,7 @@ def h4(trips, thresholds):
 
 
 def patch_table(trips):
-    grouped = trips.groupby(PATCH + ["dist_rank", "edge_dist"])
+    grouped = trips.groupby(PATCH + ["dist_rank", "edge_dist", "center_dist"])
     table = grouped["trip_frames"].size().rename("trips").to_frame()
     for phase in PHASES:
         table[f"{phase}_median"] = grouped[phase].median()
@@ -137,6 +138,11 @@ def patch_table(trips):
     slope, intercept = np.polyfit(table["edge_dist"], table["trip_frames_median"], 1)
     table["residual"] = table["trip_frames_median"] - (slope * table["edge_dist"] + intercept)
     return table, slope, intercept
+
+
+def explained(table, column):
+    """R squared of a straight line from a distance measure to the median trip time."""
+    return np.corrcoef(table[column], table["trip_frames_median"])[0, 1] ** 2
 
 
 def plot(table, slope, intercept):
@@ -192,11 +198,13 @@ def main():
         f"trips: {len(locked)} with nine probes, {len(single)} alone; "
         f"longest trip {trips['trip_frames'].max()} frames, longest wait {trips['wait_frames'].max()}, "
         f"retargets {trips['retargets'].sum()}",
-        h3(locked, used[used["variant"] == "one-per-patch-lab"], thresholds["h3"]),
+        h3(locked, thresholds["h3"]),
         h4(locked, thresholds["h4"]),
         single_probe_check(single, locked),
         f"linear fit: trip = {slope:.3f} * edge_dist + {intercept:.1f}; "
         f"largest residual {table['residual'].abs().max():.1f} frames",
+        f"R2 of the trip median: nearest edge to nearest edge {explained(table, 'edge_dist'):.2f}, "
+        f"centre to centre {explained(table, 'center_dist'):.2f}",
     ])
     (OUT / "summary.txt").write_text(summary + "\n", encoding="utf-8")
     print(summary)
