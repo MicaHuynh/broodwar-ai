@@ -1,0 +1,22 @@
+{
+  // E0: time of one trip for every mineral field, one probe locked to each field.
+  "experiment": "E0",
+  "variant": "one-per-patch",
+  "map": "(4)Circuit Breaker.scx",
+  "frames": 4500,
+  "workers": 9,
+  "localSpeedMs": 0,
+
+  // Fixed before looking at any data. Changing them needs a note in docs/decisions/.
+  "thresholds": {
+    "h3": {
+      "confirmMineMedianFrames": [70, 90],
+      "rejectMineMedianOffBy": 15,
+      "mineralsPerTrip": 8
+    },
+    "h4": {
+      "confirmSpreadPercentAbove": 10,
+      "rejectSpreadPercentBelow": 3
+    }
+  }
+}

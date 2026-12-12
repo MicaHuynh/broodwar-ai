@@ -1,0 +1,9 @@
+{
+  // E0 control: a single probe on the nearest field, to check that probes do not slow each other down.
+  "experiment": "E0",
+  "variant": "single-probe",
+  "map": "(4)Circuit Breaker.scx",
+  "frames": 4500,
+  "workers": 1,
+  "localSpeedMs": 0
+}
