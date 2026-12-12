@@ -1,0 +1,25 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Bot (debug overlay)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build bot",
+      "program": "${workspaceFolder}/src/MicaptBot/bin/Debug/net10.0/MicaptBot.dll",
+      "args": ["--debug"],
+      "cwd": "${workspaceFolder}",
+      "console": "internalConsole"
+    },
+    {
+      "name": "Bot (no overlay)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build bot",
+      "program": "${workspaceFolder}/src/MicaptBot/bin/Debug/net10.0/MicaptBot.dll",
+      "args": [],
+      "cwd": "${workspaceFolder}",
+      "console": "internalConsole"
+    }
+  ]
+}
