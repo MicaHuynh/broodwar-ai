@@ -1,0 +1,19 @@
+{
+  // S8: does the 4 frame detour work at every start position? (the fields that stalled at 10h go by the next one)
+  "experiment": "S8",
+  "variant": "detour-stall",
+  "map": "CircuitBreaker-lab-*.scx",
+  "frames": 8000,
+  "workers": 9,
+  "localSpeedMs": 0,
+  "track": true,
+  "detour": { "viaByRank": { "1": 2 }, "resumeFrames": 4 },
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "10h": 1 },
+  "enemyRace": "Terran",
+
+  // Fixed before the run. A field stalls if its mean frames to leave the Nexus in the lock-only
+  // match are at least stallExtraFrames above the fastest field. A position passes if detouring
+  // the stalling fields gathers at least keepGainPercent more than lock only.
+  "thresholds": { "keepGainPercent": 1.0, "stallExtraFrames": 5 }
+}
