@@ -13,7 +13,7 @@ public sealed class BaseSurvey
 {
     // Middle of the part of the 640x480 screen that the control panel does not cover.
     private const int ViewCenterX = 320;
-    private const int ViewCenterY = 180;
+    private const int ViewCenterY = 160;
     private readonly RunLog _log;
     private readonly SurveyCsv _csv;
     private readonly List<BaseRow> _bases = new();
