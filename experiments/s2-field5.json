@@ -1,0 +1,19 @@
+{
+  // S2: does the field with distance rank 5 still make its probe stall when that probe is alone?
+  "experiment": "S2",
+  "variant": "single-probe-field5",
+  "map": "CircuitBreaker-lab-*.scx",
+  "frames": 4500,
+  "workers": 1,
+  "firstPatchRank": 5,
+  "localSpeedMs": 0,
+  "track": true,
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "5h": 1 },
+  "enemyRace": "Terran",
+
+  // Fixed before the run: a departure stalls if the probe needs at least 5 frames more than the
+  // usual 5 to get 2 pixels away. With nine probes this field stalled on every departure from the
+  // Nexus and on none from the field.
+  "thresholds": { "stallExtraFrames": 5 }
+}

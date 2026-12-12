@@ -14,7 +14,8 @@ public sealed record ExperimentConfig(
     bool Track = false, // also write track.csv, one row per worker per frame
     bool RegatherOnDelivery = false, // order the gather again in the frame the minerals are delivered
     bool ReturnOnPickup = false, // order the return in the frame the minerals are picked up
-    StallSettings? Stall = null) // set for the departure stall test instead of mining
+    StallSettings? Stall = null, // set for the departure stall test instead of mining
+    int FirstPatchRank = 1) // the first worker takes this field, counted from the nearest
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -42,6 +43,9 @@ public sealed record ExperimentConfig(
             throw new FormatException("experiment, variant and map are required");
         if (config.Frames <= 0 || config.Workers <= 0 || config.LocalSpeedMs < 0)
             throw new FormatException("frames and workers must be positive, localSpeedMs not negative");
+
+        if (config.FirstPatchRank < 1)
+            throw new FormatException("firstPatchRank starts at 1");
 
         return config;
     }

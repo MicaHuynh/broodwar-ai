@@ -53,6 +53,7 @@ public sealed class MiningExperiment : IExperiment
 
         _startClock = BaseSurvey.DescribeBase(game, _base).Clock;
         foreach (var mineral in _base.Base.Minerals) _minerals[mineral.Unit.GetID()] = mineral.Unit;
+        _nextPatch = config.FirstPatchRank - 1;
         WritePatches(game);
     }
 
