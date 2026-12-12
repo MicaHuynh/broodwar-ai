@@ -65,7 +65,8 @@ if (Get-Process StarCraft, MicaptBot -ErrorAction SilentlyContinue) { throw 'A g
 $launcherId = (Get-Process Chaoslauncher).Id
 if (-not (Test-Path $exe)) { throw 'Build the bot first: dotnet build' }
 
-$jobs = foreach ($name in $Experiments) {
+# "powershell -File" passes "e0,e0-single" as one string, so split it here.
+$jobs = foreach ($name in ($Experiments -split ',')) {
     $json = (Get-Content (Join-Path $PSScriptRoot "$name.json") -Raw) -replace '(?m)^\s*//.*$', ''
     $config = $json | ConvertFrom-Json
     foreach ($start in $config.runs.PSObject.Properties) {
