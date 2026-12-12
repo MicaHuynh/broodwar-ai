@@ -1,0 +1,17 @@
+{
+  // S5: when to order the own field again after the detour order (nine-lock).
+  "experiment": "S5",
+  "variant": "nine-lock",
+  "map": "CircuitBreaker-lab-*.scx",
+  "frames": 8000,
+  "workers": 9,
+  "localSpeedMs": 0,
+  "track": true,
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "5h": 1 },
+  "enemyRace": "Terran",
+
+  // Fixed before the run: a setting works if the minerals at frame 8000 are at least this much
+  // above the lock-only baseline.
+  "thresholds": { "keepGainPercent": 1.0 }
+}

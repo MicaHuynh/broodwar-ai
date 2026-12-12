@@ -29,6 +29,17 @@ public sealed class DetourTrackerTests
         Assert.False(settings.AppliesTo(2));
     }
 
+    [Theory]
+    [InlineData(102, false)]
+    [InlineData(103, true)]
+    public void ShouldResume_AfterTheGivenFramesEvenWithoutMoving(int frame, bool expected)
+    {
+        var tracker = new DetourTracker();
+        tracker.Start(1, 100, 200, 100);
+
+        Assert.Equal(expected, tracker.ShouldResume(1, 100, 200, frame, resumePixels: 2, resumeFrames: 3));
+    }
+
     [Fact]
     public void Finish_EndsTheDetour()
     {

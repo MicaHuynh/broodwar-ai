@@ -171,7 +171,7 @@ public sealed class MiningExperiment : IExperiment
 
         if (!_detours.IsOnDetour(id)) return false;
 
-        if (_detours.ShouldResume(id, snapshot.X, snapshot.Y, frame, detour.ResumePixels)
+        if (_detours.ShouldResume(id, snapshot.X, snapshot.Y, frame, detour.ResumePixels, detour.ResumeFrames)
             && worker.Gather(_minerals[home.Patch.Id]))
         {
             _detours.Finish(id);

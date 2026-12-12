@@ -6,10 +6,11 @@ namespace MicaptBot.Core;
 /// <param name="ViaPatchRank">Gather this other field first (distance rank). Probes on a gather order do not collide.</param>
 /// <param name="MoveX">Used without a via field: move this far from the delivery spot first.</param>
 /// <param name="ResumePixels">Order the own field again once the probe is this far from the delivery spot.</param>
+/// <param name="ResumeFrames">When set, order the own field again this many frames after the detour order, moved or not.</param>
 /// <param name="ViaByRank">Via field per own field, both as distance ranks. Fields not listed get no detour.</param>
 public sealed record DetourSettings(
     int? ViaPatchRank = null, int MoveX = 0, int MoveY = 0, int ResumePixels = 2,
-    Dictionary<int, int>? ViaByRank = null)
+    Dictionary<int, int>? ViaByRank = null, int? ResumeFrames = null)
 {
     /// <summary>Whether the worker on this field detours at all.</summary>
     public bool AppliesTo(int homeRank) => ViaByRank == null || ViaByRank.ContainsKey(homeRank);
@@ -31,9 +32,10 @@ public sealed class DetourTracker
 
     public bool IsOnDetour(int workerId) => _started.ContainsKey(workerId);
 
-    public bool ShouldResume(int workerId, int x, int y, int frame, int resumePixels)
+    public bool ShouldResume(int workerId, int x, int y, int frame, int resumePixels, int? resumeFrames = null)
     {
         if (!_started.TryGetValue(workerId, out var start)) return false;
+        if (resumeFrames is { } wait) return frame - start.Frame >= wait;
 
         double dx = x - start.X, dy = y - start.Y;
         return Math.Sqrt((dx * dx) + (dy * dy)) >= resumePixels || frame - start.Frame >= TimeoutFrames;

@@ -23,13 +23,13 @@ def settings():
     return json.loads(re.sub(r"(?m)^\s*//.*$", "", text))
 
 
-def load(commit):
+def load(commit, experiment="S4"):
     runs, trips = [], []
     for folder in sorted(RAW.iterdir()):
         if not (folder / "runs.csv").exists():
             continue
         run = pd.read_csv(folder / "runs.csv").iloc[0]
-        if run["experiment"] != "S4" or exclusion_reason(run, commit):
+        if run["experiment"] != experiment or exclusion_reason(run, commit):
             continue
         runs.append(run)
         ranks = pd.read_csv(folder / "patches.csv")[["tile_x", "tile_y", "dist_rank"]]
