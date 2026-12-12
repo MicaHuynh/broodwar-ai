@@ -12,13 +12,19 @@ public sealed class Bot : DefaultBWListener
     private const int FlushIntervalFrames = 240;
 
     private readonly bool _debug;
+    private readonly bool _survey;
     private BWClient _client = null!;
     private Game _game = null!;
     private RunLog? _log;
     private WorkerRecorder? _workers;
+    private BaseSurvey? _baseSurvey;
     private FrameTimer _timer = new();
 
-    public Bot(bool debug) => _debug = debug;
+    public Bot(bool debug, bool survey)
+    {
+        _debug = debug;
+        _survey = survey;
+    }
 
     public void Run()
     {
@@ -38,7 +44,8 @@ public sealed class Bot : DefaultBWListener
 
         _log?.Dispose();
         _log = new RunLog(DescribeRun());
-        _workers = new WorkerRecorder(_log, _debug);
+        _workers = _survey ? null : new WorkerRecorder(_log, _debug);
+        _baseSurvey = _survey ? new BaseSurvey(_game, _log) : null;
         _timer = new FrameTimer();
         Console.WriteLine($"Match started: {_game.MapFileName()}, logging to {_log.Folder}");
     }
@@ -50,6 +57,7 @@ public sealed class Bot : DefaultBWListener
         try
         {
             _workers?.OnFrame(_game);
+            _baseSurvey?.OnFrame(_game);
             if (_debug) _game.DrawTextScreen(10, 10, $"MicaptBot | frame {frame}");
             if (frame % FlushIntervalFrames == 0) _log?.Flush();
         }
@@ -68,10 +76,12 @@ public sealed class Bot : DefaultBWListener
     {
         if (_workers != null)
             Console.WriteLine($"Match ended at frame {_game.GetFrameCount()}. Orders seen: {string.Join(", ", _workers.SeenOrders)}");
+        _baseSurvey?.Finish();
         _log?.Finish(_game.GetFrameCount(), _timer);
         _log?.Dispose();
         _log = null;
         _workers = null;
+        _baseSurvey = null;
     }
 
     private RunInfo DescribeRun()
@@ -88,7 +98,7 @@ public sealed class Bot : DefaultBWListener
             _game.MapHash(),
             self.GetRace().ToString(),
             self.GetStartLocation().ToString() ?? "",
-            Experiment: "order-recording",
+            Experiment: _survey ? "base-survey" : "order-recording",
             Variant: "default",
             workers);
     }

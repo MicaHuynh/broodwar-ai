@@ -20,6 +20,16 @@
       "args": [],
       "cwd": "${workspaceFolder}",
       "console": "internalConsole"
+    },
+    {
+      "name": "Bot (base survey)",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "build bot",
+      "program": "${workspaceFolder}/src/MicaptBot/bin/Debug/net10.0/MicaptBot.dll",
+      "args": ["--survey"],
+      "cwd": "${workspaceFolder}",
+      "console": "internalConsole"
     }
   ]
 }
