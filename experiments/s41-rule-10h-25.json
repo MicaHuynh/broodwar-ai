@@ -1,0 +1,15 @@
+{
+  // S41: resend, detour only on stalling fields, slow fields by the one-stint rule, 25 probes at 10h over 60000 frames (docs/decisions/0055).
+  "experiment": "S41",
+  "variant": "rule-10h-25",
+  "map": "CircuitBreaker-lab36r-*.scx",
+  "frames": 62000,
+  "workers": 25,
+  "localSpeedMs": 0,
+  "resendLeadFrames": 13,
+  "resendLearned": true,
+  "detour": { "viaByRank": { "1": 2 }, "resumeFrames": 4 },
+  "patchOrder": [7, 1, 9, 6, 8, 2, 3, 4, 5],
+  "runs": { "10h": 1 },
+  "enemyRace": "Terran"
+}
