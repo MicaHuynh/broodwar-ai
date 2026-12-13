@@ -4,10 +4,12 @@ Use Map Settings only. The human player starts with a Nexus, four probes, 50 min
 three Pylons; the computer player owns only a Supply Depot in the opposite corner and runs no
 AI script. Terrain and resources are those of the source map.
 
-    uv run --project tools python tools/lab_map/make_lab_map.py <source.scx> <output folder> [--probes 36]
+    uv run --project tools python tools/lab_map/make_lab_map.py <source.scx> <output folder> [--probes 36] [--minerals 20000]
 
 With more than four probes they stand in a block behind the Nexus and there are no Pylons:
 placed units need no supply, and the bot trains nothing. The files are named -lab36- and so on.
+With --minerals every mineral field holds that amount instead, for long runs that must not
+empty a field; the files are then named -lab36rich- and so on.
 
 The generated maps are game data: keep them out of the repository.
 """
@@ -27,6 +29,9 @@ MINERALS = (176, 177, 178)
 OWNER_INACTIVE, OWNER_COMPUTER, OWNER_HUMAN = 0, 5, 6
 RACE_TERRAN, RACE_PROTOSS, RACE_INACTIVE = 1, 2, 7
 VALID_OWNER_HP_SHIELDS = 0x07
+VALID_RESOURCES = 0x10
+# Unit resource amounts are 16 bit in the game.
+MAX_MINERALS = 65535
 
 STARTING_MINERALS = 50
 ALL_PLAYERS_GROUP, CURRENT_PLAYER_GROUP = 17, 13
@@ -103,7 +108,7 @@ def pylon_positions(home, units):
         yield round(x / TILE) * TILE, round(y / TILE) * TILE
 
 
-def build_units(source_units, home, probes):
+def build_units(source_units, home, probes, minerals=None):
     others = [p for p in start_positions(source_units) if p != home]
     opposite = max(others, key=lambda p: math.dist(p, home))
     owners = {home: 0, opposite: 1}
@@ -113,6 +118,9 @@ def build_units(source_units, home, probes):
     for unit in units:
         if unit[3] == START_LOCATION:
             unit[7] = owners[(unit[1], unit[2])]
+        if minerals is not None and unit[3] in MINERALS:
+            unit[6] |= VALID_RESOURCES
+            unit[11] = minerals
 
     serial = max(u[0] for u in units) + 1
     added = [(NEXUS, 0, home)]
@@ -138,7 +146,7 @@ def starting_minerals_trigger():
     return bytes(conditions + actions + execution)
 
 
-def lab_scenario(chk, home, probes):
+def lab_scenario(chk, home, probes, minerals=None):
     sections = read_sections(chk)
     bodies = dict(sections)
     units = read_units(bodies[b"UNIT"])
@@ -152,7 +160,7 @@ def lab_scenario(chk, home, probes):
     forces[16:20] = [0, 0, 0, 0]  # no random start locations, no alliances
 
     replaced = {
-        b"UNIT": build_units(units, home, probes),
+        b"UNIT": build_units(units, home, probes, minerals),
         b"OWNR": bytes(owners),
         b"SIDE": bytes(sides),
         b"FORC": bytes(forces),
@@ -163,7 +171,7 @@ def lab_scenario(chk, home, probes):
     return write_sections([(name, replaced.get(name, body)) for name, body in sections])
 
 
-def main(source, folder, probes):
+def main(source, folder, probes, minerals=None):
     chk = mpq.read_file(Path(source).read_bytes(), mpq.SCENARIO)
     bodies = dict(read_sections(chk))
     width, height = struct.unpack("<HH", bodies[b"DIM "])
@@ -174,8 +182,10 @@ def main(source, folder, probes):
     for home in start_positions(read_units(bodies[b"UNIT"])):
         clock = clock_of(home, (width * TILE, height * TILE))
         tag = "lab" if probes == len(PROBE_OFFSETS) else f"lab{probes}"
+        if minerals is not None:
+            tag += "rich"
         target = folder / f"{base_name}-{tag}-{clock}.scx"
-        archive = mpq.write_archive(mpq.SCENARIO, lab_scenario(chk, home, probes))
+        archive = mpq.write_archive(mpq.SCENARIO, lab_scenario(chk, home, probes, minerals))
         target.write_bytes(archive)
         print(f"wrote {target.name}: start {home}")
 
@@ -185,5 +195,8 @@ if __name__ == "__main__":
     parser.add_argument("source")
     parser.add_argument("folder")
     parser.add_argument("--probes", type=int, default=len(PROBE_OFFSETS))
+    parser.add_argument("--minerals", type=int, help="minerals in every field, at most 65535")
     args = parser.parse_args()
-    main(args.source, args.folder, args.probes)
+    if args.minerals is not None and not 0 < args.minerals <= MAX_MINERALS:
+        parser.error(f"--minerals must be between 1 and {MAX_MINERALS}")
+    main(args.source, args.folder, args.probes, args.minerals)

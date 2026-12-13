@@ -1,0 +1,12 @@
+{
+  // S19: the ceiling over 60000 frames, 36 probes on fields of 20000 minerals at 10h, lock only (docs/decisions/0033).
+  "experiment": "S19",
+  "variant": "ceiling-36",
+  "map": "CircuitBreaker-lab36rich-*.scx",
+  "frames": 62000,
+  "workers": 36,
+  "localSpeedMs": 0,
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "10h": 1 },
+  "enemyRace": "Terran"
+}
