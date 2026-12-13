@@ -5,4 +5,6 @@ namespace MicaptBot.Core;
 /// <param name="ReleaseLeadFrames">Send it on this many frames before the miner should finish.</param>
 /// <param name="StintFrames">Frames a worker mines when nothing disturbs it.</param>
 /// <param name="SpamEveryFrames">0 stops the worker; more orders its gather again this often instead.</param>
-public sealed record HoldSettings(int Pixels, int ReleaseLeadFrames, int StintFrames, int SpamEveryFrames = 0);
+/// <param name="ByTimer">Judge when the miner finishes by its order timer instead of the stint length.</param>
+public sealed record HoldSettings(int Pixels, int ReleaseLeadFrames, int StintFrames, int SpamEveryFrames = 0,
+    bool ByTimer = false);

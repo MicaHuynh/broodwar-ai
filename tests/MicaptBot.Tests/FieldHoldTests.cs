@@ -82,6 +82,32 @@ public sealed class FieldHoldTests
     }
 
     [Fact]
+    public void Decide_ReleasesByTheMinersOrderTimer()
+    {
+        var hold = new FieldHold(holdPixels: 80, releaseLeadFrames: 12, stintFrames: 82, spamEveryFrames: 8, byTimer: true);
+        hold.ObserveMiner(Field, 1, mining: true, frame: 100, orderTimer: 0);
+        Assert.Equal(HoldDecision.Regather, hold.Decide(2, Field, "MoveToMinerals", false, 70, 101));
+
+        // Ends at 110 + 70 + 5 = 185, so release once 12 frames or fewer are left, at 173.
+        hold.ObserveMiner(Field, 1, mining: true, frame: 110, orderTimer: 70);
+        Assert.Equal(HoldDecision.Regather, hold.Decide(2, Field, "MoveToMinerals", false, 50, 110));
+        hold.ObserveMiner(Field, 1, mining: true, frame: 172, orderTimer: 8);
+        Assert.Equal(HoldDecision.Regather, hold.Decide(2, Field, "MoveToMinerals", false, 50, 172));
+        hold.ObserveMiner(Field, 1, mining: true, frame: 173, orderTimer: 7);
+        Assert.Equal(HoldDecision.Release, hold.Decide(2, Field, "MoveToMinerals", false, 50, 173));
+    }
+
+    [Fact]
+    public void Decide_KeepsSpammingUntilTheMinersTimerIsSet()
+    {
+        var hold = new FieldHold(holdPixels: 80, releaseLeadFrames: 12, stintFrames: 82, spamEveryFrames: 8, byTimer: true);
+        hold.ObserveMiner(Field, 1, mining: true, frame: 100, orderTimer: 0);
+        hold.Decide(2, Field, "MoveToMinerals", false, 70, 100);
+        hold.ObserveMiner(Field, 1, mining: true, frame: 300, orderTimer: 0);
+        Assert.Equal(HoldDecision.Regather, hold.Decide(2, Field, "MoveToMinerals", false, 50, 300));
+    }
+
+    [Fact]
     public void ObserveMiner_KeepsTheFirstMinerUntilItStops()
     {
         var hold = New();
