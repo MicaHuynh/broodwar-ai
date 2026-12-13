@@ -108,6 +108,16 @@ public sealed class FieldHoldTests
     }
 
     [Fact]
+    public void Decide_SpamAlsoCatchesAWorkerThatComesInLate()
+    {
+        var hold = new FieldHold(holdPixels: 80, releaseLeadFrames: 9, stintFrames: 82, spamEveryFrames: 8, byTimer: true);
+        hold.ObserveMiner(Field, 1, mining: true, frame: 170, orderTimer: 3); // ends at 178
+        Assert.Equal(HoldDecision.Regather, hold.Decide(2, Field, "MoveToMinerals", false, 70, 170));
+        Assert.Equal(HoldDecision.Release, hold.Decide(2, Field, "MoveToMinerals", false, 60, 171));
+        Assert.Equal(HoldDecision.None, hold.Decide(2, Field, "MoveToMinerals", false, 55, 172));
+    }
+
+    [Fact]
     public void ObserveMiner_KeepsTheFirstMinerUntilItStops()
     {
         var hold = New();
