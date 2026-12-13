@@ -1,10 +1,11 @@
-"""Two variants over 18 to 27 probes at 5h: which one reaches the most with fewer probes.
+"""Variants over 18 to 27 probes at 5h: which one reaches the most with fewer probes.
 
     uv run --project tools python tools/analyze_s10.py --commit <git hash of the bot>
     uv run --project tools python tools/analyze_s10.py --commit <hash> --experiment S12 --kinds lock detour
 
 S10 (docs/decisions/0023): the third probe goes to slow fields first, against nearest first.
 S12 (docs/decisions/0026): every field detours, against lock only.
+S15 (docs/decisions/0029): --experiment S15 --kinds lock resend both.
 
 Reads data/raw/ only and writes to tools/out/<experiment>/. Income is the minerals gathered from
 frame 2000 to 8000. Thresholds come from experiments/<experiment>-<first kind>-18.json and were
@@ -51,7 +52,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--commit", required=True, help="git hash of the bot that ran the matches")
     parser.add_argument("--experiment", default="S10")
-    parser.add_argument("--kinds", nargs=2, default=["nearest", "slowest"], help="baseline first")
+    parser.add_argument("--kinds", nargs="+", default=["nearest", "slowest"], help="baseline first")
     args = parser.parse_args()
     kinds = args.kinds
     out = REPO / "tools" / "out" / args.experiment.lower()
@@ -63,7 +64,8 @@ def main():
     table = runs.pivot(index="workers", columns="kind", values="income")[kinds]
     for kind in kinds:
         table[f"percent_of_ceiling_{kind}"] = table[kind] / limits["ceiling"] * 100
-    table["gain_percent"] = (table[kinds[1]] / table[kinds[0]] - 1) * 100
+    for kind in kinds[1:]:
+        table[f"gain_percent_{kind}"] = (table[kind] / table[kinds[0]] - 1) * 100
 
     out.mkdir(parents=True, exist_ok=True)
     table.round(2).to_csv(out / "levels.csv")
@@ -74,7 +76,7 @@ def main():
     for kind in kinds:
         axes.plot(table.index, table[kind], marker="o", label=kind)
     axes.axhline(floor, color="grey", linewidth=0.8, linestyle=":")
-    axes.set(xlabel="probes", ylabel="minerals, frames 2000-8000", title=f"{args.experiment}: {kinds[0]} against {kinds[1]} (5h)")
+    axes.set(xlabel="probes", ylabel="minerals, frames 2000-8000", title=f"{args.experiment}: {', '.join(kinds)} (5h)")
     axes.legend()
     axes.figure.savefig(out / "levels.png", dpi=150, bbox_inches="tight")
 
@@ -83,10 +85,11 @@ def main():
     print(table.round(1).to_string())
     found = {kind: fewest_reaching(table[kind], floor) for kind in kinds}
     print(f"\nfewest probes reaching the floor: {found}")
-    print(f"mean gain of {kinds[1]}: {table['gain_percent'].mean():.2f} percent")
-    if None not in found.values():
-        better = found[kinds[0]] - found[kinds[1]] >= limits["betterByProbes"]
-        print(f"{kinds[1]}: {'better' if better else 'not better'}")
+    for kind in kinds[1:]:
+        print(f"mean gain of {kind}: {table[f'gain_percent_{kind}'].mean():.2f} percent")
+        if found[kinds[0]] is not None and found[kind] is not None:
+            better = found[kinds[0]] - found[kind] >= limits["betterByProbes"]
+            print(f"{kind}: {'better' if better else 'not better'}")
     print("\nminerals per field, frames 2000-8000")
     print(rates.loc[[(k, n) for k in kinds for n in (18, 21, 24)]].to_string())
 
