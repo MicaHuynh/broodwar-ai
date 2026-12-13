@@ -1,0 +1,17 @@
+{
+  // S21: does waiting for a busy field move the mining spot? 2 probe(s) on field 2 at 5h (docs/decisions/0035).
+  "experiment": "S21",
+  "variant": "two-resend",
+  "map": "CircuitBreaker-lab36-*.scx",
+  "frames": 8000,
+  "workers": 2,
+  "localSpeedMs": 0,
+  "track": true,
+  "patchOrder": [2],
+  "patchOrderOnly": true,
+  "resendLeadFrames": 13,
+  "resendLearned": true,
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "5h": 1 },
+  "enemyRace": "Terran"
+}
