@@ -1,0 +1,15 @@
+{
+  // S18: lock only, 22 probes at 2h (docs/decisions/0032).
+  "experiment": "S18",
+  "variant": "lock-22",
+  "map": "CircuitBreaker-lab36-*.scx",
+  "frames": 8000,
+  "workers": 22,
+  "localSpeedMs": 0,
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "2h": 1 },
+  "enemyRace": "Terran",
+
+  // Fixed before the run: a level reaches the most at reachPercent of the ceiling (2h, E2).
+  "thresholds": { "ceiling": 5370, "reachPercent": 99.0, "betterByProbes": 2 }
+}
