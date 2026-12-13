@@ -2,7 +2,8 @@
 
     uv run --project tools python tools/analyze_s28.py --commit <bot of S28> --s20 <bot of S20> [--experiment S29 --kinds sel13,sel26]
 
-docs/decisions/0042, also used for S29 (0043). Reads data/raw/ only and writes to tools/out/s28/. Income is the minerals
+docs/decisions/0042, also used for S29 (0043). Reads data/raw/ only and writes to
+tools/out/<experiment>/. Income is the minerals
 gathered from frame 2000 to 62000 divided by 10, in minerals per 6000 frames like the ceiling.
 Thresholds come from the first config of the experiment and were fixed before the run.
 """
@@ -22,7 +23,6 @@ from analyze_s4 import load
 from analyze_s10 import fewest_reaching
 
 WINDOWS = 10
-
 
 
 def thresholds(experiment, kind):
