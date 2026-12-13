@@ -1,0 +1,15 @@
+{
+  // S39: resend, detour only on ranks 1 and 8, new slow field order, 24 probes at 7h over 60000 frames (docs/decisions/0053).
+  "experiment": "S39",
+  "variant": "part-24",
+  "map": "CircuitBreaker-lab36r-*.scx",
+  "frames": 62000,
+  "workers": 24,
+  "localSpeedMs": 0,
+  "resendLeadFrames": 13,
+  "resendLearned": true,
+  // Detour only the two far bottom fields (docs/decisions/0052).
+  "detour": { "viaByRank": { "1": 2, "8": 9 }, "resumeFrames": 4 },
+  "patchOrder": [8, 7, 9, 1, 5, 4, 3, 2, 6],  "runs": { "7h": 1 },
+  "enemyRace": "Terran"
+}
