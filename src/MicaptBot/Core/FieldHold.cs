@@ -17,7 +17,7 @@ public enum HoldDecision
 /// stops short of the field or, with a spam interval, has its gather ordered again every few
 /// frames so it never drops into ResetCollision, where the push happens (docs/decisions/0037).
 /// Either way it is sent on shortly before the miner is due to finish, judged by a fixed stint
-/// length or by the miner's order timer (docs/decisions/0038 and 0039).
+/// length, by the miner's order timer (docs/decisions/0038 and 0039) or by its order beat (0044).
 /// </summary>
 public sealed class FieldHold
 {
@@ -34,7 +34,8 @@ public sealed class FieldHold
     private readonly bool _byTimer;
     private readonly int _quickChangeFrames;
     private readonly int _minWaitFrames;
-    private readonly Dictionary<int, (int Worker, int Start, int End, int Offset)> _miners = new();
+    private readonly MinerBeat? _beat;
+    private readonly Dictionary<int, (int Worker, int Start, int End, int Offset, int TimerZero)> _miners = new();
     private readonly Dictionary<int, int> _lastMined = new(); // field -> last frame it was mined
     private readonly Dictionary<int, int> _held = new(); // worker -> frame of its last order
     private readonly Dictionary<int, int> _released = new(); // worker -> start frame of the miner it waited for
@@ -52,9 +53,11 @@ public sealed class FieldHold
     /// With a spammed gather: hold only a worker that would wait longer than this for the miner; 0 holds
     /// every worker that reaches a busy field (docs/decisions/0043).
     /// </param>
+    /// <param name="byBeat">With the timer: find the end on the miner's order beat (docs/decisions/0044).</param>
     public FieldHold(double holdPixels, int releaseLeadFrames, int stintFrames, int spamEveryFrames = 0,
-        bool byTimer = false, int quickChangeFrames = 0, int minWaitFrames = 0)
+        bool byTimer = false, int quickChangeFrames = 0, int minWaitFrames = 0, bool byBeat = false)
     {
+        _beat = byBeat ? new MinerBeat() : null;
         _minWaitFrames = minWaitFrames;
         _quickChangeFrames = quickChangeFrames;
         _holdPixels = holdPixels;
@@ -70,11 +73,12 @@ public sealed class FieldHold
         var known = _miners.TryGetValue(fieldId, out var miner);
         if (mining && !known)
         {
-            miner = (workerId, frame, int.MaxValue, EndOffset(fieldId, frame));
+            miner = (workerId, frame, int.MaxValue, EndOffset(fieldId, frame), 0);
             known = true;
         }
         else if (!mining && known && miner.Worker == workerId)
         {
+            if (miner.TimerZero > 0) _beat?.Learn(workerId, miner.Start, frame - 1, miner.TimerZero);
             _miners.Remove(fieldId);
             _lastMined[fieldId] = frame - 1;
             return;
@@ -83,7 +87,12 @@ public sealed class FieldHold
         if (!known || miner.Worker != workerId) return;
 
         if (!_byTimer) miner.End = miner.Start + _stintFrames;
-        else if (orderTimer > 0) miner.End = frame + orderTimer + miner.Offset;
+        else if (orderTimer > 0)
+        {
+            miner.TimerZero = frame + orderTimer;
+            miner.End = _beat?.PredictEnd(workerId, miner.Start, miner.TimerZero) ?? miner.TimerZero + miner.Offset;
+        }
+
         _miners[fieldId] = miner;
     }
 
@@ -132,6 +141,7 @@ public sealed class FieldHold
     {
         _held.Remove(workerId);
         _released.Remove(workerId);
+        _beat?.Forget(workerId);
         foreach (var (field, miner) in _miners)
             if (miner.Worker == workerId) _miners.Remove(field);
     }

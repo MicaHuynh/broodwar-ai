@@ -145,6 +145,18 @@ public sealed class FieldHoldTests
     }
 
     [Fact]
+    public void Decide_ReleasesByTheMinersBeat()
+    {
+        var hold = new FieldHold(holdPixels: 80, releaseLeadFrames: 11, stintFrames: 82, spamEveryFrames: 200,
+            byTimer: true, byBeat: true);
+        hold.ObserveMiner(Field, 1, mining: true, frame: 160, orderTimer: 0);
+        hold.ObserveMiner(Field, 1, mining: true, frame: 161, orderTimer: 75); // ends at 241
+        hold.Decide(2, Field, "MoveToMinerals", false, 70, 161);
+        Assert.Equal(HoldDecision.Keep, hold.Decide(2, Field, "MoveToMinerals", false, 50, 229));
+        Assert.Equal(HoldDecision.Release, hold.Decide(2, Field, "MoveToMinerals", false, 50, 230));
+    }
+
+    [Fact]
     public void ObserveMiner_KeepsTheFirstMinerUntilItStops()
     {
         var hold = New();

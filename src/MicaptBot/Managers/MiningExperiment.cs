@@ -63,7 +63,7 @@ public sealed class MiningExperiment : IExperiment
         if (config.ResendLeadFrames is { } lead)
             _resend = new ArrivalResend(lead, config.ResendLearned ? null : lead * ProbeTopSpeed);
         if (config.Hold is { } hold) _hold = new FieldHold(hold.Pixels, hold.ReleaseLeadFrames, hold.StintFrames, hold.SpamEveryFrames, hold.ByTimer,
-            hold.QuickChangeFrames, hold.MinWaitFrames);
+            hold.QuickChangeFrames, hold.MinWaitFrames, hold.ByBeat);
         foreach (var mineral in _base.Base.Minerals) _minerals[mineral.Unit.GetID()] = mineral.Unit;
         WritePatches(game);
     }
