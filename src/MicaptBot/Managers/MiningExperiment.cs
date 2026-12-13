@@ -63,7 +63,7 @@ public sealed class MiningExperiment : IExperiment
         if (config.ResendLeadFrames is { } lead)
             _resend = new ArrivalResend(lead, config.ResendLearned ? null : lead * ProbeTopSpeed);
         if (config.Hold is { } hold) _hold = new FieldHold(hold.Pixels, hold.ReleaseLeadFrames, hold.StintFrames, hold.SpamEveryFrames, hold.ByTimer,
-            hold.QuickChangeFrames);
+            hold.QuickChangeFrames, hold.MinWaitFrames);
         foreach (var mineral in _base.Base.Minerals) _minerals[mineral.Unit.GetID()] = mineral.Unit;
         WritePatches(game);
     }
@@ -190,6 +190,7 @@ public sealed class MiningExperiment : IExperiment
             case HoldDecision.Regather:
             case HoldDecision.Release:
                 if (worker.Gather(_minerals[home.Patch.Id])) Commanded(frame, snapshot, gathered);
+                _resend?.Sent(id); // the hold has timed this approach; no arrival resend after it
                 return true;
             default:
                 return false;

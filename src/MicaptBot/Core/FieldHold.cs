@@ -33,6 +33,7 @@ public sealed class FieldHold
     private readonly int _spamEveryFrames;
     private readonly bool _byTimer;
     private readonly int _quickChangeFrames;
+    private readonly int _minWaitFrames;
     private readonly Dictionary<int, (int Worker, int Start, int End, int Offset)> _miners = new();
     private readonly Dictionary<int, int> _lastMined = new(); // field -> last frame it was mined
     private readonly Dictionary<int, int> _held = new(); // worker -> frame of its last order
@@ -47,9 +48,14 @@ public sealed class FieldHold
     /// With the timer: a stint that starts after the field stood idle at most this long ends with the
     /// timer, a later one 5 frames after it. 0 always assumes 5.
     /// </param>
+    /// <param name="minWaitFrames">
+    /// With a spammed gather: hold only a worker that would wait longer than this for the miner; 0 holds
+    /// every worker that reaches a busy field (docs/decisions/0043).
+    /// </param>
     public FieldHold(double holdPixels, int releaseLeadFrames, int stintFrames, int spamEveryFrames = 0,
-        bool byTimer = false, int quickChangeFrames = 0)
+        bool byTimer = false, int quickChangeFrames = 0, int minWaitFrames = 0)
     {
+        _minWaitFrames = minWaitFrames;
         _quickChangeFrames = quickChangeFrames;
         _holdPixels = holdPixels;
         _releaseLeadFrames = releaseLeadFrames;
@@ -113,7 +119,8 @@ public sealed class FieldHold
         // A spammed gather also holds a worker that comes in late: the order resets its timer, so the
         // game looks at the field again only after the miner has left (docs/decisions/0039).
         var waitedForThisMiner = otherMiner && _released.TryGetValue(workerId, out var start) && start == miner.Start;
-        var mustWait = !waitedForThisMiner && (_spamEveryFrames > 0 ? otherMiner : busyUntilRelease);
+        var longWait = otherMiner && (miner.End == int.MaxValue || miner.End - frame > _minWaitFrames);
+        var mustWait = !waitedForThisMiner && (_spamEveryFrames > 0 ? longWait : busyUntilRelease);
         if (carrying || order != "MoveToMinerals" || distanceToField > _holdPixels || !mustWait)
             return HoldDecision.None;
 

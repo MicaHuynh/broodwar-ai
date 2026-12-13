@@ -133,6 +133,17 @@ public sealed class FieldHoldTests
         Assert.Equal(HoldDecision.Release, hold.Decide(2, Field, "MoveToMinerals", false, 50, end - 11));
     }
 
+    [Theory]
+    [InlineData(21, HoldDecision.None)] // ends in 20 frames: not worth holding
+    [InlineData(22, HoldDecision.Regather)] // ends in 21 frames
+    public void Decide_HoldsOnlyALongWaitWhenAsked(int timer, HoldDecision expected)
+    {
+        var hold = new FieldHold(holdPixels: 80, releaseLeadFrames: 11, stintFrames: 82, spamEveryFrames: 8,
+            byTimer: true, minWaitFrames: 20);
+        hold.ObserveMiner(Field, 1, mining: true, frame: 100, orderTimer: timer - 6); // ends at 100 + timer - 1
+        Assert.Equal(expected, hold.Decide(2, Field, "MoveToMinerals", false, 70, 100));
+    }
+
     [Fact]
     public void ObserveMiner_KeepsTheFirstMinerUntilItStops()
     {
