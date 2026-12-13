@@ -1,8 +1,8 @@
 """S22: the second probe on a field is held short of it while the other one mines.
 
-    uv run --project tools python tools/analyze_s22.py --commit <bot of S22> --s21 <bot of S21> [--experiment S23]
+    uv run --project tools python tools/analyze_s22.py --commit <bot of S22> --s21 <bot of S21> [--experiment S23] [--also S25:<bot>]
 
-docs/decisions/0036, also used for S23 (0037). Reads data/raw/ only and writes to tools/out/s22/. The usual mining spot and
+docs/decisions/0036, also used for S23 to S26 (0037 to 0040). Reads data/raw/ only and writes to tools/out/s22/. The usual mining spot and
 the baseline come from S21 (docs/decisions/0035): "one" fixes the spot, "two" is the baseline.
 """
 
@@ -32,11 +32,20 @@ def mining_runs(track):
     return runs[runs["order"] == "MiningMinerals"]["n"].iloc[1:-1]
 
 
+def field_idle(track):
+    """Share of frames the field is mined, and frames it stands idle at each change of miner."""
+    t = track[(track["frame"] >= 2000) & (track["frame"] < 8000)]
+    frames = t[t["order"] == "MiningMinerals"]["frame"].drop_duplicates().sort_values().to_numpy()
+    gaps = [b - a - 1 for a, b in zip(frames[:-1], frames[1:]) if b - a > 1]
+    return len(frames) / (8000 - 2000) * 100, (sum(gaps) / len(gaps) if gaps else 0.0)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--commit", required=True, help="git hash of the bot that ran S22")
     parser.add_argument("--s21", required=True, help="git hash of the bot that ran S21")
     parser.add_argument("--experiment", default="S22", help="experiment to compare with S21")
+    parser.add_argument("--also", action="append", default=[], help="more matches as EXPERIMENT:commit")
     args = parser.parse_args()
     out = REPO / "tools" / "out" / args.experiment.lower()
     out.mkdir(parents=True, exist_ok=True)
@@ -47,15 +56,19 @@ def main():
     baseline = int(s21["two"][0]["gathered"] - s21["two"][0]["gathered_2000"])
 
     rows = []
-    variants = [("two (S21)", *s21["two"])] + [(run["variant"], run, track) for run, track in matches(args.experiment, args.commit)]
+    variants = [("two (S21)", *s21["two"])]
+    for experiment, commit in [a.split(":") for a in args.also] + [(args.experiment, args.commit)]:
+        variants += [(f"{run['variant']} ({experiment})", run, track) for run, track in matches(experiment, commit)]
     for name, run, track in variants:
         s = stints(track)
         shifted = ((s["mine_x"] != usual[0]) | (s["mine_y"] != usual[1])).mean() * 100
         stalled = (s["stall"] >= STALL_FRAMES).mean() * 100
         income = int(run["gathered"] - run["gathered_2000"])
         passed = shifted <= MAX_SHIFTED and stalled <= MAX_STALLED and income >= baseline
+        busy, gap = field_idle(track)
         rows.append(dict(variant=name, stints=len(s), shifted_percent=round(shifted, 1), stalled_percent=round(stalled, 1),
                          stint_median=mining_runs(track).median(), wait_mean=round(s["wait"].mean(), 1),
+                         busy_percent=round(busy, 1), idle_per_change=round(gap, 1),
                          income=income, commands=int(run["commands"]),
                          verdict="" if name.startswith("two") else ("passes" if passed else "fails")))
     table = pd.DataFrame(rows)
