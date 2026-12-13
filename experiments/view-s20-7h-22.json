@@ -1,0 +1,16 @@
+{
+  // View: the S20 combo (resend, every field detours, slow fields first) with 22 probes at 7h, at Slowest speed to watch the probes.
+  "experiment": "VIEW",
+  "variant": "s20-7h-22",
+  "map": "CircuitBreaker-lab36-*.scx",
+  "frames": 8000,
+  "workers": 22,
+  // 167 ms a frame is the game's Slowest speed.
+  "localSpeedMs": 167,
+  "resendLeadFrames": 13,
+  "resendLearned": true,
+  "detour": { "viaByRank": { "1": 2, "2": 3, "3": 4, "4": 5, "5": 6, "6": 7, "7": 8, "8": 9, "9": 1 }, "resumeFrames": 4 },
+  "patchOrder": [6, 8, 1, 5, 7, 9, 3, 4, 2],
+  "runs": { "7h": 1 },
+  "enemyRace": "Terran"
+}
