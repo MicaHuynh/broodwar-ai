@@ -1,0 +1,16 @@
+{
+  // S40: S39 with the slow field order by away time against one stint, 23 probes at 7h over 60000 frames (docs/decisions/0054).
+  "experiment": "S40",
+  "variant": "order-23",
+  "map": "CircuitBreaker-lab36r-*.scx",
+  "frames": 62000,
+  "workers": 23,
+  "localSpeedMs": 0,
+  "resendLeadFrames": 13,
+  "resendLearned": true,
+  // Detour only the two far bottom fields (docs/decisions/0052).
+  "detour": { "viaByRank": { "1": 2, "8": 9 }, "resumeFrames": 4 },
+  "patchOrder": [8, 9, 7, 1, 4, 3, 5, 2, 6],
+  "runs": { "7h": 3 },
+  "enemyRace": "Terran"
+}
