@@ -1,0 +1,16 @@
+{
+  // S36: S20 combo plus holding only workers the game sent to another field, 18 probes at 5h, frame by frame (docs/decisions/0050).
+  "experiment": "S36",
+  "variant": "track-18",
+  "map": "CircuitBreaker-lab36-*.scx",
+  "frames": 8000,
+  "workers": 18,
+  "localSpeedMs": 0,
+  "resendLeadFrames": 13,
+  "resendLearned": true,
+  "detour": { "viaByRank": { "1": 2, "2": 3, "3": 4, "4": 5, "5": 6, "6": 7, "7": 8, "8": 9, "9": 1 }, "resumeFrames": 4 },
+  "patchOrder": [8, 6, 7, 4, 9, 1, 5, 3, 2],
+  "hold": { "pixels": 80, "releaseLeadFrames": 11, "stintFrames": 82, "spamEveryFrames": 8, "byTimer": true, "onlySwitched": true },  "track": true,
+  "runs": { "5h": 1 },
+  "enemyRace": "Terran"
+}
