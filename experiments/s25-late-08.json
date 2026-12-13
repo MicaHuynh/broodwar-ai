@@ -1,0 +1,16 @@
+{
+  // S25: two probes on field 2 at 5h, every probe that reaches the busy field is spammed and released 8 frames before the miner's order timer runs out (docs/decisions/0039).
+  "experiment": "S25",
+  "variant": "late-08",
+  "map": "CircuitBreaker-lab36-*.scx",
+  "frames": 8000,
+  "workers": 2,
+  "localSpeedMs": 0,
+  "track": true,
+  "patchOrder": [2],
+  "patchOrderOnly": true,
+  "hold": { "pixels": 80, "releaseLeadFrames": 8, "stintFrames": 82, "spamEveryFrames": 8, "byTimer": true },
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "5h": 1 },
+  "enemyRace": "Terran"
+}
