@@ -45,6 +45,7 @@ public sealed class MiningExperiment : IExperiment
     private readonly string _startClock;
     private readonly int[]? _preferred; // field indexes, from config.PatchOrder
     private readonly ArrivalResend? _resend;
+    private readonly FieldHold? _hold;
 
     public MiningExperiment(Game game, RunLog log, ExperimentConfig config)
     {
@@ -61,6 +62,7 @@ public sealed class MiningExperiment : IExperiment
         _preferred = config.PatchOrder is { } order ? Array.ConvertAll(order, rank => rank - 1) : null;
         if (config.ResendLeadFrames is { } lead)
             _resend = new ArrivalResend(lead, config.ResendLearned ? null : lead * ProbeTopSpeed);
+        if (config.Hold is { } hold) _hold = new FieldHold(hold.Pixels, hold.ReleaseLeadFrames, hold.StintFrames);
         foreach (var mineral in _base.Base.Minerals) _minerals[mineral.Unit.GetID()] = mineral.Unit;
         WritePatches(game);
     }
@@ -102,6 +104,7 @@ public sealed class MiningExperiment : IExperiment
         _detours.Finish(unitId);
         _routes.Forget(unitId);
         _resend?.Forget(unitId);
+        _hold?.Forget(unitId);
         _returnPending.Remove(unitId);
         _assigned.Remove(unitId);
         _lastCommandFrame.Remove(unitId);
@@ -137,6 +140,7 @@ public sealed class MiningExperiment : IExperiment
             _log.AddRow("trips.csv", TripCsv.Header, TripCsv.Row(_log.RunId, _base.StartId, patch, trip));
 
         var change = _cargo.Observe(id, snapshot.Carrying);
+        if (Hold(worker, patch, snapshot, frame, gathered)) return;
         if (Resend(worker, patch, snapshot, frame, gathered)) return;
         if (_config.Detour is { } detour
             && (Route(worker, patch, snapshot, detour, change, frame, gathered)
@@ -163,6 +167,31 @@ public sealed class MiningExperiment : IExperiment
         if (!MineralLock.NeedsGather(snapshot, patch.Patch.Id, worker.IsIdle())) return;
         if (_lastCommandFrame.TryGetValue(id, out var last) && frame - last < CommandCooldownFrames) return;
         if (worker.Gather(_minerals[patch.Patch.Id])) Commanded(frame, snapshot, gathered);
+    }
+
+    /// <returns>True while the hold owns the worker, so no other order is given.</returns>
+    private bool Hold(Unit worker, PatchMetrics home, WorkerSnapshot snapshot, int frame, int gathered)
+    {
+        if (_hold == null) return false;
+
+        var id = snapshot.WorkerId;
+        _hold.ObserveMiner(home.Patch.Id, id, snapshot.Order == "MiningMinerals", frame);
+        var box = home.Patch.Box;
+        var distance = Math.Sqrt(Math.Pow(snapshot.X - box.CenterX, 2) + Math.Pow(snapshot.Y - box.CenterY, 2));
+        switch (_hold.Decide(id, home.Patch.Id, snapshot.Order, snapshot.Carrying, distance, frame))
+        {
+            case HoldDecision.Hold:
+                if (worker.Stop()) Commanded(frame, snapshot, gathered);
+                else _hold.Forget(id); // try again next frame
+                return true;
+            case HoldDecision.Keep:
+                return true;
+            case HoldDecision.Release:
+                if (worker.Gather(_minerals[home.Patch.Id])) Commanded(frame, snapshot, gathered);
+                return true;
+            default:
+                return false;
+        }
     }
 
     /// <returns>True when the gather was ordered again this frame.</returns>

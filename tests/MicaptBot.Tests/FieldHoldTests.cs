@@ -1,0 +1,78 @@
+using MicaptBot.Core;
+using Xunit;
+
+namespace MicaptBot.Tests;
+
+public sealed class FieldHoldTests
+{
+    private const int Field = 3;
+
+    // Release 82 - 13 = 69 frames after the miner started.
+    private static FieldHold New() => new(holdPixels: 80, releaseLeadFrames: 13, stintFrames: 82);
+
+    [Fact]
+    public void Decide_LetsAWorkerWalkOnToAFreeField()
+    {
+        var hold = New();
+        Assert.Equal(HoldDecision.None, hold.Decide(2, Field, "MoveToMinerals", false, 60, 100));
+    }
+
+    [Fact]
+    public void Decide_HoldsAWorkerCloseToABusyField()
+    {
+        var hold = New();
+        hold.ObserveMiner(Field, 1, mining: true, frame: 100);
+        Assert.Equal(HoldDecision.None, hold.Decide(2, Field, "MoveToMinerals", false, 81, 110));
+        Assert.Equal(HoldDecision.Hold, hold.Decide(2, Field, "MoveToMinerals", false, 80, 111));
+        Assert.Equal(HoldDecision.Keep, hold.Decide(2, Field, "Stop", false, 80, 112));
+    }
+
+    [Fact]
+    public void Decide_ReleasesTheLeadBeforeTheMinerIsDue()
+    {
+        var hold = New();
+        hold.ObserveMiner(Field, 1, mining: true, frame: 100);
+        hold.Decide(2, Field, "MoveToMinerals", false, 70, 120);
+        Assert.Equal(HoldDecision.Keep, hold.Decide(2, Field, "Stop", false, 70, 168));
+        Assert.Equal(HoldDecision.Release, hold.Decide(2, Field, "Stop", false, 70, 169));
+        Assert.Equal(HoldDecision.None, hold.Decide(2, Field, "MoveToMinerals", false, 60, 170));
+    }
+
+    [Fact]
+    public void Decide_ReleasesAtOnceWhenTheMinerLeaves()
+    {
+        var hold = New();
+        hold.ObserveMiner(Field, 1, mining: true, frame: 100);
+        hold.Decide(2, Field, "MoveToMinerals", false, 70, 120);
+        hold.ObserveMiner(Field, 1, mining: false, frame: 130);
+        Assert.Equal(HoldDecision.Release, hold.Decide(2, Field, "Stop", false, 70, 130));
+    }
+
+    [Fact]
+    public void Decide_DoesNotHoldTooLateToWait()
+    {
+        var hold = New();
+        hold.ObserveMiner(Field, 1, mining: true, frame: 100);
+        Assert.Equal(HoldDecision.None, hold.Decide(2, Field, "MoveToMinerals", false, 70, 169));
+    }
+
+    [Fact]
+    public void Decide_NeverHoldsTheMinerItselfOrACarrier()
+    {
+        var hold = New();
+        hold.ObserveMiner(Field, 1, mining: true, frame: 100);
+        Assert.Equal(HoldDecision.None, hold.Decide(1, Field, "MoveToMinerals", false, 50, 110));
+        Assert.Equal(HoldDecision.None, hold.Decide(2, Field, "MoveToMinerals", true, 50, 110));
+        Assert.Equal(HoldDecision.None, hold.Decide(2, Field, "ReturnMinerals", false, 50, 110));
+    }
+
+    [Fact]
+    public void ObserveMiner_KeepsTheFirstMinerUntilItStops()
+    {
+        var hold = New();
+        hold.ObserveMiner(Field, 1, mining: true, frame: 100);
+        hold.ObserveMiner(Field, 2, mining: true, frame: 150);
+        hold.ObserveMiner(Field, 2, mining: false, frame: 151);
+        Assert.Equal(HoldDecision.Hold, hold.Decide(3, Field, "MoveToMinerals", false, 70, 152));
+    }
+}
