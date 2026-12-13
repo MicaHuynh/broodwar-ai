@@ -62,7 +62,8 @@ public sealed class MiningExperiment : IExperiment
         _preferred = config.PatchOrder is { } order ? Array.ConvertAll(order, rank => rank - 1) : null;
         if (config.ResendLeadFrames is { } lead)
             _resend = new ArrivalResend(lead, config.ResendLearned ? null : lead * ProbeTopSpeed);
-        if (config.Hold is { } hold) _hold = new FieldHold(hold.Pixels, hold.ReleaseLeadFrames, hold.StintFrames, hold.SpamEveryFrames, hold.ByTimer);
+        if (config.Hold is { } hold) _hold = new FieldHold(hold.Pixels, hold.ReleaseLeadFrames, hold.StintFrames, hold.SpamEveryFrames, hold.ByTimer,
+            hold.QuickChangeFrames);
         foreach (var mineral in _base.Base.Minerals) _minerals[mineral.Unit.GetID()] = mineral.Unit;
         WritePatches(game);
     }

@@ -24,12 +24,17 @@ public sealed class FieldHold
     /// <summary>A miner stops this many frames after its order timer reads the frames left (S23 tracks: 4 to 6).</summary>
     public const int TimerEndOffset = 5;
 
+    /// <summary>After a quick change of miner the stint ends with the order timer instead (S26 tracks, docs/decisions/0040).</summary>
+    public const int QuickTimerEndOffset = 0;
+
     private readonly double _holdPixels;
     private readonly int _releaseLeadFrames;
     private readonly int _stintFrames;
     private readonly int _spamEveryFrames;
     private readonly bool _byTimer;
-    private readonly Dictionary<int, (int Worker, int Start, int End)> _miners = new();
+    private readonly int _quickChangeFrames;
+    private readonly Dictionary<int, (int Worker, int Start, int End, int Offset)> _miners = new();
+    private readonly Dictionary<int, int> _lastMined = new(); // field -> last frame it was mined
     private readonly Dictionary<int, int> _held = new(); // worker -> frame of its last order
     private readonly Dictionary<int, int> _released = new(); // worker -> start frame of the miner it waited for
 
@@ -38,9 +43,14 @@ public sealed class FieldHold
     /// <param name="stintFrames">Frames a worker mines when nothing disturbs it.</param>
     /// <param name="spamEveryFrames">0 stops the worker; more orders the gather again this often.</param>
     /// <param name="byTimer">Judge the miner's finish by its order timer instead of the stint length.</param>
+    /// <param name="quickChangeFrames">
+    /// With the timer: a stint that starts after the field stood idle at most this long ends with the
+    /// timer, a later one 5 frames after it. 0 always assumes 5.
+    /// </param>
     public FieldHold(double holdPixels, int releaseLeadFrames, int stintFrames, int spamEveryFrames = 0,
-        bool byTimer = false)
+        bool byTimer = false, int quickChangeFrames = 0)
     {
+        _quickChangeFrames = quickChangeFrames;
         _holdPixels = holdPixels;
         _releaseLeadFrames = releaseLeadFrames;
         _stintFrames = stintFrames;
@@ -54,20 +64,28 @@ public sealed class FieldHold
         var known = _miners.TryGetValue(fieldId, out var miner);
         if (mining && !known)
         {
-            miner = (workerId, frame, int.MaxValue);
+            miner = (workerId, frame, int.MaxValue, EndOffset(fieldId, frame));
             known = true;
         }
         else if (!mining && known && miner.Worker == workerId)
         {
             _miners.Remove(fieldId);
+            _lastMined[fieldId] = frame - 1;
             return;
         }
 
         if (!known || miner.Worker != workerId) return;
 
         if (!_byTimer) miner.End = miner.Start + _stintFrames;
-        else if (orderTimer > 0) miner.End = frame + orderTimer + TimerEndOffset;
+        else if (orderTimer > 0) miner.End = frame + orderTimer + miner.Offset;
         _miners[fieldId] = miner;
+    }
+
+    private int EndOffset(int fieldId, int start)
+    {
+        var quick = _quickChangeFrames > 0 && _lastMined.TryGetValue(fieldId, out var last)
+            && start - last - 1 <= _quickChangeFrames;
+        return quick ? QuickTimerEndOffset : TimerEndOffset;
     }
 
     public HoldDecision Decide(int workerId, int fieldId, string order, bool carrying, double distanceToField, int frame)

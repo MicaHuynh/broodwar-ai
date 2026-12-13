@@ -117,6 +117,22 @@ public sealed class FieldHoldTests
         Assert.Equal(HoldDecision.None, hold.Decide(2, Field, "MoveToMinerals", false, 55, 172));
     }
 
+    [Theory]
+    [InlineData(3, 180)] // the field stood idle 3 frames: ends at the timer, 110 + 70 + 0
+    [InlineData(4, 185)] // idle 4 frames: 5 frames after the timer
+    public void ObserveMiner_EndsAStintAfterAQuickChangeWithTheTimer(int idleFrames, int end)
+    {
+        var hold = new FieldHold(holdPixels: 80, releaseLeadFrames: 11, stintFrames: 82, spamEveryFrames: 200,
+            byTimer: true, quickChangeFrames: 3);
+        hold.ObserveMiner(Field, 1, mining: true, frame: 10, orderTimer: 0);
+        hold.ObserveMiner(Field, 1, mining: false, frame: 100 - idleFrames, orderTimer: 0);
+        hold.ObserveMiner(Field, 3, mining: true, frame: 100, orderTimer: 0);
+        hold.ObserveMiner(Field, 3, mining: true, frame: 110, orderTimer: 70);
+        hold.Decide(2, Field, "MoveToMinerals", false, 70, 110);
+        Assert.Equal(HoldDecision.Keep, hold.Decide(2, Field, "MoveToMinerals", false, 50, end - 12));
+        Assert.Equal(HoldDecision.Release, hold.Decide(2, Field, "MoveToMinerals", false, 50, end - 11));
+    }
+
     [Fact]
     public void ObserveMiner_KeepsTheFirstMinerUntilItStops()
     {
