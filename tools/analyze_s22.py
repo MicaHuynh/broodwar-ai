@@ -1,8 +1,8 @@
 """S22: the second probe on a field is held short of it while the other one mines.
 
-    uv run --project tools python tools/analyze_s22.py --commit <bot of S22> --s21 <bot of S21>
+    uv run --project tools python tools/analyze_s22.py --commit <bot of S22> --s21 <bot of S21> [--experiment S23]
 
-docs/decisions/0036. Reads data/raw/ only and writes to tools/out/s22/. The usual mining spot and
+docs/decisions/0036, also used for S23 (0037). Reads data/raw/ only and writes to tools/out/s22/. The usual mining spot and
 the baseline come from S21 (docs/decisions/0035): "one" fixes the spot, "two" is the baseline.
 """
 
@@ -36,8 +36,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--commit", required=True, help="git hash of the bot that ran S22")
     parser.add_argument("--s21", required=True, help="git hash of the bot that ran S21")
+    parser.add_argument("--experiment", default="S22", help="experiment to compare with S21")
     args = parser.parse_args()
-    out = REPO / "tools" / "out" / "s22"
+    out = REPO / "tools" / "out" / args.experiment.lower()
     out.mkdir(parents=True, exist_ok=True)
 
     s21 = {run["variant"]: (run, track) for run, track in matches("S21", args.s21)}
@@ -46,7 +47,7 @@ def main():
     baseline = int(s21["two"][0]["gathered"] - s21["two"][0]["gathered_2000"])
 
     rows = []
-    variants = [("two (S21)", *s21["two"])] + [(run["variant"], run, track) for run, track in matches("S22", args.commit)]
+    variants = [("two (S21)", *s21["two"])] + [(run["variant"], run, track) for run, track in matches(args.experiment, args.commit)]
     for name, run, track in variants:
         s = stints(track)
         shifted = ((s["mine_x"] != usual[0]) | (s["mine_y"] != usual[1])).mean() * 100
