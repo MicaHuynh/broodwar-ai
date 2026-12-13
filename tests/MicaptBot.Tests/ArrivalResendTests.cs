@@ -7,59 +7,75 @@ public sealed class ArrivalResendTests
 {
     private const int Patch = 7;
 
-    private static ArrivalResend WithStopAt(int x, int y)
+    // Worker 1 walks down 5 pixels a frame from y = 150 to a stop at (100, 100) in frame 10,
+    // stands still for two frames and starts waiting in frame 12.
+    private static void Arrive(ArrivalResend resend, int worker = 1, int firstFrame = 0)
     {
-        var resend = new ArrivalResend(leadPixels: 20);
-        resend.Observe(1, Patch, "MoveToMinerals", false, x, y + 30);
-        resend.Observe(1, Patch, "WaitForMinerals", false, x, y);
-        return resend;
+        for (var i = 0; i <= 10; i++)
+            resend.Observe(worker, Patch, "MoveToMinerals", false, 100, 150 - (5 * i), firstFrame + i);
+        resend.Observe(worker, Patch, "MoveToMinerals", false, 100, 100, firstFrame + 11);
+        resend.Observe(worker, Patch, "WaitForMinerals", false, 100, 100, firstFrame + 12);
     }
 
     [Fact]
     public void Observe_DoesNothingBeforeAStopIsKnown()
     {
-        var resend = new ArrivalResend(leadPixels: 20);
-        Assert.False(resend.Observe(1, Patch, "MoveToMinerals", false, 100, 100));
+        var resend = new ArrivalResend(leadFrames: 4);
+        Assert.False(resend.Observe(1, Patch, "MoveToMinerals", false, 100, 100, 0));
     }
 
     [Theory]
-    [InlineData(100, 140, false)]
-    [InlineData(100, 119, true)]
-    [InlineData(100, 100, true)]
-    public void Observe_FiresWithinTheLeadDistance(int x, int y, bool expected)
+    [InlineData(121, false)]
+    [InlineData(120, true)]
+    [InlineData(110, true)]
+    public void Observe_LearnsTheDistanceCoveredInTheLeadFrames(int y, bool expected)
     {
-        var resend = WithStopAt(100, 100);
-        Assert.Equal(expected, resend.Observe(2, Patch, "MoveToMinerals", false, x, y));
+        // Four frames before the stop the worker was 20 pixels away.
+        var resend = new ArrivalResend(leadFrames: 4);
+        Arrive(resend);
+        Assert.Equal(expected, resend.Observe(2, Patch, "MoveToMinerals", false, 100, y, 50));
+    }
+
+    [Fact]
+    public void Observe_UsesTheFixedDistanceWhenGiven()
+    {
+        var resend = new ArrivalResend(leadFrames: 4, fixedLeadPixels: 40);
+        Arrive(resend);
+        Assert.True(resend.Observe(2, Patch, "MoveToMinerals", false, 100, 140, 50));
     }
 
     [Fact]
     public void Observe_FiresOncePerTrip()
     {
-        var resend = WithStopAt(100, 100);
-        Assert.True(resend.Observe(2, Patch, "MoveToMinerals", false, 100, 110));
+        var resend = new ArrivalResend(leadFrames: 4);
+        Arrive(resend);
+        Assert.True(resend.Observe(2, Patch, "MoveToMinerals", false, 100, 115, 50));
         resend.Sent(2);
-        Assert.False(resend.Observe(2, Patch, "MoveToMinerals", false, 100, 105));
+        Assert.False(resend.Observe(2, Patch, "ResetCollision", false, 100, 112, 51));
+        Assert.False(resend.Observe(2, Patch, "MoveToMinerals", false, 100, 110, 52));
 
-        resend.Observe(2, Patch, "MiningMinerals", false, 100, 100);
-        Assert.True(resend.Observe(2, Patch, "MoveToMinerals", false, 100, 110));
+        resend.Observe(2, Patch, "MiningMinerals", false, 100, 100, 55);
+        Assert.True(resend.Observe(2, Patch, "MoveToMinerals", false, 100, 110, 200));
     }
 
     [Fact]
     public void Observe_IgnoresWorkersCarryingMinerals()
     {
-        var resend = WithStopAt(100, 100);
-        Assert.False(resend.Observe(2, Patch, "MoveToMinerals", true, 100, 105));
+        var resend = new ArrivalResend(leadFrames: 4);
+        Arrive(resend);
+        Assert.False(resend.Observe(2, Patch, "MoveToMinerals", true, 100, 105, 50));
     }
 
     [Fact]
-    public void Observe_AveragesTheStops()
+    public void Observe_TakesTheArrivalFrameAsTheStopWhenTheWorkerNeverStoodStill()
     {
-        var resend = WithStopAt(100, 100);
-        resend.Observe(3, Patch, "MoveToMinerals", false, 140, 140);
-        resend.Observe(3, Patch, "WaitForMinerals", false, 140, 100);
+        var resend = new ArrivalResend(leadFrames: 2);
+        for (var i = 0; i <= 10; i++)
+            resend.Observe(1, Patch, "MoveToMinerals", false, 100, 150 - (5 * i), i);
+        resend.Observe(1, Patch, "MiningMinerals", false, 100, 95, 11);
 
-        // The stop is now (120, 100): 25 pixels from here, 15 from the second point.
-        Assert.False(resend.Observe(4, Patch, "MoveToMinerals", false, 95, 100));
-        Assert.True(resend.Observe(4, Patch, "MoveToMinerals", false, 105, 100));
+        // Stop (100, 95) in frame 11; frame 9 was at y = 105, 10 pixels away.
+        Assert.False(resend.Observe(2, Patch, "MoveToMinerals", false, 100, 106, 50));
+        Assert.True(resend.Observe(2, Patch, "MoveToMinerals", false, 100, 105, 51));
     }
 }

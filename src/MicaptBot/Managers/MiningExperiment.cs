@@ -59,7 +59,8 @@ public sealed class MiningExperiment : IExperiment
 
         _startClock = BaseSurvey.DescribeBase(game, _base).Clock;
         _preferred = config.PatchOrder is { } order ? Array.ConvertAll(order, rank => rank - 1) : null;
-        if (config.ResendLeadFrames is { } lead) _resend = new ArrivalResend(lead * ProbeTopSpeed);
+        if (config.ResendLeadFrames is { } lead)
+            _resend = new ArrivalResend(lead, config.ResendLearned ? null : lead * ProbeTopSpeed);
         foreach (var mineral in _base.Base.Minerals) _minerals[mineral.Unit.GetID()] = mineral.Unit;
         WritePatches(game);
     }
@@ -167,8 +168,9 @@ public sealed class MiningExperiment : IExperiment
     /// <returns>True when the gather was ordered again this frame.</returns>
     private bool Resend(Unit worker, PatchMetrics home, WorkerSnapshot snapshot, int frame, int gathered)
     {
-        if (_resend == null || _detours.IsOnDetour(snapshot.WorkerId) || snapshot.TargetId != home.Patch.Id) return false;
-        if (!_resend.Observe(snapshot.WorkerId, home.Patch.Id, snapshot.Order, snapshot.Carrying, snapshot.X, snapshot.Y))
+        if (_resend == null || _detours.IsOnDetour(snapshot.WorkerId)) return false;
+        if (snapshot.TargetId != home.Patch.Id && snapshot.Order != "ResetCollision") return false;
+        if (!_resend.Observe(snapshot.WorkerId, home.Patch.Id, snapshot.Order, snapshot.Carrying, snapshot.X, snapshot.Y, frame))
             return false;
         if (!worker.Gather(_minerals[home.Patch.Id])) return false;
 

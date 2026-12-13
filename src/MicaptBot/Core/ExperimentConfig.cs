@@ -19,7 +19,8 @@ public sealed record ExperimentConfig(
     DetourSettings? Detour = null, // extra orders at delivery, see DetourSettings
     bool LockMinerals = true, // false leaves the game's own behaviour after the first order
     int[]? PatchOrder = null, // distance ranks that win ties when workers are spread, first one first
-    int? ResendLeadFrames = null) // order the gather again this many frames of travel before the field
+    int? ResendLeadFrames = null, // order the gather again this many frames before the worker stops
+    bool ResendLearned = false) // learn the lead distance per field; false turns frames into pixels at top speed
 {
     private static readonly JsonSerializerOptions Options = new()
     {
