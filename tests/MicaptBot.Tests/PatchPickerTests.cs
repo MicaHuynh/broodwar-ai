@@ -25,4 +25,14 @@ public sealed class PatchPickerTests
     {
         Assert.Equal(expected, PatchPicker.Pick(counts, 0, preferred));
     }
+
+    [Theory]
+    [InlineData(new[] { 0, 0, 0 }, new[] { 1 }, 1)]
+    [InlineData(new[] { 0, 3, 0 }, new[] { 1 }, 1)]
+    [InlineData(new[] { 0, 2, 1 }, new[] { 1, 2 }, 2)]
+    [InlineData(new[] { 0, 0, 0 }, new int[0], -1)]
+    public void Pick_UsesOnlyPreferredFieldsWhenAsked(int[] counts, int[] preferred, int expected)
+    {
+        Assert.Equal(expected, PatchPicker.Pick(counts, 0, preferred, preferredOnly: true));
+    }
 }

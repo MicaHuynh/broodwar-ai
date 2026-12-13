@@ -20,7 +20,8 @@ public sealed record ExperimentConfig(
     bool LockMinerals = true, // false leaves the game's own behaviour after the first order
     int[]? PatchOrder = null, // distance ranks that win ties when workers are spread, first one first
     int? ResendLeadFrames = null, // order the gather again this many frames before the worker stops
-    bool ResendLearned = false) // learn the lead distance per field; false turns frames into pixels at top speed
+    bool ResendLearned = false, // learn the lead distance per field; false turns frames into pixels at top speed
+    bool PatchOrderOnly = false) // workers go only to the fields in patchOrder
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -53,6 +54,8 @@ public sealed record ExperimentConfig(
             throw new FormatException("firstPatchRank starts at 1");
         if (config.PatchOrder != null && Array.Exists(config.PatchOrder, rank => rank < 1))
             throw new FormatException("patchOrder ranks start at 1");
+        if (config.PatchOrderOnly && (config.PatchOrder == null || config.PatchOrder.Length == 0))
+            throw new FormatException("patchOrderOnly needs patchOrder");
         if (config.ResendLeadFrames is < 0)
             throw new FormatException("resendLeadFrames must not be negative");
 

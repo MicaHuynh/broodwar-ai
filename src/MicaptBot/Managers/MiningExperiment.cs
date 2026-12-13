@@ -259,7 +259,8 @@ public sealed class MiningExperiment : IExperiment
         {
             var workers = new int[_base.Patches.Count];
             foreach (var taken in _assigned.Values) workers[taken.DistanceRank - 1]++;
-            return _assigned[id] = _base.Patches[PatchPicker.Pick(workers, _config.FirstPatchRank - 1, _preferred)];
+            var index = PatchPicker.Pick(workers, _config.FirstPatchRank - 1, _preferred, _config.PatchOrderOnly);
+            if (index >= 0) return _assigned[id] = _base.Patches[index];
         }
 
         var depot = new Position(_base.Depot.CenterX, _base.Depot.CenterY);
