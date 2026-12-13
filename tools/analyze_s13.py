@@ -1,11 +1,14 @@
 """S13: how long before the field to order the gather again, 9 probes at 5h.
 
     uv run --project tools python tools/analyze_s13.py --commit <git hash of the bot>
+    uv run --project tools python tools/analyze_s13.py --commit <hash> --experiment S14
 
-Reads data/raw/ only and writes to tools/out/s13/. For every arrival at a field (MoveToMinerals
+S14 (docs/decisions/0028) learns the lead per field instead of turning frames into pixels.
+
+Reads data/raw/ only and writes to tools/out/<experiment>/. For every arrival at a field (MoveToMinerals
 turning into WaitForMinerals or MiningMinerals) it counts the frames the probe stood still at the
 end of MoveToMinerals, and, when the gather was ordered again on that trip, the real lead: frames
-from that command to the frame the probe stopped. Thresholds come from experiments/s13-none.json
+from that command to the frame the probe stopped. Thresholds come from experiments/<experiment>-none.json
 and were fixed before the run (docs/decisions/0027). One match per setting.
 """
 
@@ -22,14 +25,13 @@ import pandas as pd
 from analyze_e0 import RAW, REPO
 from analyze_s4 import load
 
-OUT = REPO / "tools" / "out" / "s13"
 ARRIVED = ("WaitForMinerals", "MiningMinerals")
 WINDOW = (2000, 8000)
 MAX_LEAD = 40  # frames; a resend further back belongs to an earlier part of the trip
 
 
-def thresholds():
-    text = (REPO / "experiments" / "s13-none.json").read_text(encoding="utf-8")
+def thresholds(experiment):
+    text = (REPO / "experiments" / f"{experiment.lower()}-none.json").read_text(encoding="utf-8")
     return json.loads(re.sub(r"(?m)^\s*//.*$", "", text))["thresholds"]
 
 
@@ -64,10 +66,12 @@ def arrivals(run_id):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--commit", required=True, help="git hash of the bot that ran the matches")
-    commit = parser.parse_args().commit
-    limits = thresholds()
+    parser.add_argument("--experiment", default="S13")
+    args = parser.parse_args()
+    limits = thresholds(args.experiment)
+    out = REPO / "tools" / "out" / args.experiment.lower()
 
-    runs, _ = load(commit, "S13")
+    runs, _ = load(args.commit, args.experiment)
     runs = runs.assign(income=runs["gathered"] - runs["gathered_2000"]).set_index("variant").sort_index()
     found = {variant: arrivals(run_id) for variant, run_id in runs["run_id"].items()}
     every = pd.concat(found, names=["variant"]).reset_index(level=0)
@@ -79,17 +83,17 @@ def main():
     table["income_change_percent"] = (table["income"] / table.loc["none", "income"] - 1) * 100
     by_lead = every.dropna(subset=["lead"]).groupby("lead").still.agg(["size", "mean"])
 
-    OUT.mkdir(parents=True, exist_ok=True)
-    table.round(2).to_csv(OUT / "variants.csv")
-    by_lead.round(2).to_csv(OUT / "by_lead.csv")
+    out.mkdir(parents=True, exist_ok=True)
+    table.round(2).to_csv(out / "variants.csv")
+    by_lead.round(2).to_csv(out / "by_lead.csv")
     axes = plt.figure(figsize=(7, 4.5)).gca()
     shown = by_lead[by_lead["size"] >= 10]
     axes.bar(shown.index, shown["mean"])
     axes.axhline(table.loc["none", "still_mean"], color="grey", linewidth=0.8, linestyle=":", label="no resend")
     axes.set(xlabel="frames from the resend to the stop", ylabel="frames standing still before mining",
-             title="S13: resend lead against frames lost at the field (5h, 9 probes)")
+             title=f"{args.experiment}: resend lead against frames lost at the field (5h, 9 probes)")
     axes.legend()
-    axes.figure.savefig(OUT / "lead.png", dpi=150, bbox_inches="tight")
+    axes.figure.savefig(out / "lead.png", dpi=150, bbox_inches="tight")
 
     print(f"matches used: {len(runs)}, with missed deliveries: {(runs['gathered'] != runs['gathered_expected']).sum()}")
     print(table.round(2).to_string())
