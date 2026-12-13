@@ -158,6 +158,17 @@ public sealed class FieldHoldTests
         Assert.Equal(HoldDecision.Release, hold.Decide(2, Field, "MoveToMinerals", false, 50, 230));
     }
 
+    [Theory]
+    [InlineData(false, HoldDecision.None)] // reached its own busy field: left to the game's queue
+    [InlineData(true, HoldDecision.Regather)] // the game sent it to another field
+    public void Decide_HoldsOnlyASwitchedWorkerWhenAsked(bool switched, HoldDecision expected)
+    {
+        var hold = new FieldHold(holdPixels: 80, releaseLeadFrames: 11, stintFrames: 82, spamEveryFrames: 8,
+            byTimer: true, onlySwitched: true);
+        hold.ObserveMiner(Field, 1, mining: true, frame: 100, orderTimer: 60);
+        Assert.Equal(expected, hold.Decide(2, Field, "MoveToMinerals", false, 50, 100, switched));
+    }
+
     [Fact]
     public void ObserveMiner_KeepsTheFirstMinerUntilItStops()
     {

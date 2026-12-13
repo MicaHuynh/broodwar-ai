@@ -65,7 +65,7 @@ public sealed class MiningExperiment : IExperiment
         if (config.ResendLeadFrames is { } lead)
             _resend = new ArrivalResend(lead, config.ResendLearned ? null : lead * ProbeTopSpeed);
         if (config.Hold is { } hold) _hold = new FieldHold(hold.Pixels, hold.ReleaseLeadFrames, hold.StintFrames, hold.SpamEveryFrames, hold.ByTimer,
-            hold.QuickChangeFrames, hold.MinWaitFrames, hold.ByBeat);
+            hold.QuickChangeFrames, hold.MinWaitFrames, hold.ByBeat, hold.OnlySwitched);
         if (config.FirstApproachPixels is { } pixels) _approach = new FirstApproach(pixels);
         foreach (var mineral in _base.Base.Minerals) _minerals[mineral.Unit.GetID()] = mineral.Unit;
         WritePatches(game);
@@ -214,7 +214,8 @@ public sealed class MiningExperiment : IExperiment
         _hold.ObserveMiner(home.Patch.Id, id, snapshot.Order == "MiningMinerals", frame, worker.GetOrderTimer());
         var box = home.Patch.Box;
         var distance = Math.Sqrt(Math.Pow(snapshot.X - box.CenterX, 2) + Math.Pow(snapshot.Y - box.CenterY, 2));
-        switch (_hold.Decide(id, home.Patch.Id, snapshot.Order, snapshot.Carrying, distance, frame))
+        var switched = snapshot.TargetId >= 0 && snapshot.TargetId != home.Patch.Id;
+        switch (_hold.Decide(id, home.Patch.Id, snapshot.Order, snapshot.Carrying, distance, frame, switched))
         {
             case HoldDecision.Hold:
                 if (worker.Stop()) Commanded(frame, snapshot, gathered);

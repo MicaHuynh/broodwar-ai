@@ -41,6 +41,7 @@ public sealed class FieldHold
     private readonly int _quickChangeFrames;
     private readonly int _minWaitFrames;
     private readonly MinerBeat? _beat;
+    private readonly bool _onlySwitched;
     private readonly Dictionary<int, (int Worker, int Start, int End, int Offset, int TimerZero)> _miners = new();
     private readonly Dictionary<int, int> _lastMined = new(); // field -> last frame it was mined
     private readonly Dictionary<int, int> _held = new(); // worker -> frame of its last order
@@ -60,9 +61,15 @@ public sealed class FieldHold
     /// every worker that reaches a busy field (docs/decisions/0043).
     /// </param>
     /// <param name="byBeat">With the timer: find the end on the miner's order beat (docs/decisions/0044).</param>
+    /// <param name="onlySwitched">
+    /// Hold only a worker whose target the game moved to another field because its own was busy
+    /// (docs/decisions/0048, 0050); a worker that reaches its field in time is left to the game's queue.
+    /// </param>
     public FieldHold(double holdPixels, int releaseLeadFrames, int stintFrames, int spamEveryFrames = 0,
-        bool byTimer = false, int quickChangeFrames = 0, int minWaitFrames = 0, bool byBeat = false)
+        bool byTimer = false, int quickChangeFrames = 0, int minWaitFrames = 0, bool byBeat = false,
+        bool onlySwitched = false)
     {
+        _onlySwitched = onlySwitched;
         _beat = byBeat ? new MinerBeat() : null;
         _minWaitFrames = minWaitFrames;
         _quickChangeFrames = quickChangeFrames;
@@ -109,7 +116,9 @@ public sealed class FieldHold
         return quick ? QuickTimerEndOffset : TimerEndOffset;
     }
 
-    public HoldDecision Decide(int workerId, int fieldId, string order, bool carrying, double distanceToField, int frame)
+    /// <param name="switched">The worker's target is not its field: the game sent it elsewhere.</param>
+    public HoldDecision Decide(int workerId, int fieldId, string order, bool carrying, double distanceToField, int frame,
+        bool switched = false)
     {
         var otherMiner = _miners.TryGetValue(fieldId, out var miner) && miner.Worker != workerId;
         var busyUntilRelease = otherMiner && (miner.End == int.MaxValue || miner.End - frame > _releaseLeadFrames);
@@ -140,6 +149,7 @@ public sealed class FieldHold
         var mustWait = !waitedForThisMiner && (_spamEveryFrames > 0 ? longWait : busyUntilRelease);
         if (carrying || order != "MoveToMinerals" || distanceToField > _holdPixels || !mustWait)
             return HoldDecision.None;
+        if (_onlySwitched && !switched) return HoldDecision.None;
 
         _held[workerId] = frame;
         return _spamEveryFrames > 0 ? HoldDecision.Regather : HoldDecision.Hold;
