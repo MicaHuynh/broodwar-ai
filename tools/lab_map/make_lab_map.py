@@ -9,7 +9,8 @@ AI script. Terrain and resources are those of the source map.
 With more than four probes they stand in a block behind the Nexus and there are no Pylons:
 placed units need no supply, and the bot trains nothing. The files are named -lab36- and so on.
 With --minerals every mineral field holds that amount instead, for long runs that must not
-empty a field; the files are then named -lab36rich- and so on.
+empty a field; the files are then named -lab36r- and so on. StarCraft rejects a map whose
+file name is longer than 31 characters ("selected scenario is not valid"), so tags stay short.
 
 The generated maps are game data: keep them out of the repository.
 """
@@ -32,6 +33,8 @@ VALID_OWNER_HP_SHIELDS = 0x07
 VALID_RESOURCES = 0x10
 # Unit resource amounts are 16 bit in the game.
 MAX_MINERALS = 65535
+# Longest map file name StarCraft accepts.
+MAX_NAME = 31
 
 STARTING_MINERALS = 50
 ALL_PLAYERS_GROUP, CURRENT_PLAYER_GROUP = 17, 13
@@ -183,8 +186,10 @@ def main(source, folder, probes, minerals=None):
         clock = clock_of(home, (width * TILE, height * TILE))
         tag = "lab" if probes == len(PROBE_OFFSETS) else f"lab{probes}"
         if minerals is not None:
-            tag += "rich"
+            tag += "r"
         target = folder / f"{base_name}-{tag}-{clock}.scx"
+        if len(target.name) > MAX_NAME:
+            raise SystemExit(f"{target.name} is longer than {MAX_NAME} characters")
         archive = mpq.write_archive(mpq.SCENARIO, lab_scenario(chk, home, probes, minerals))
         target.write_bytes(archive)
         print(f"wrote {target.name}: start {home}")

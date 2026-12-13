@@ -2,7 +2,7 @@
   // S19: the ceiling over 60000 frames, 36 probes on fields of 20000 minerals at 2h, lock only (docs/decisions/0033).
   "experiment": "S19",
   "variant": "ceiling-36",
-  "map": "CircuitBreaker-lab36rich-*.scx",
+  "map": "CircuitBreaker-lab36r-*.scx",
   "frames": 62000,
   "workers": 36,
   "localSpeedMs": 0,
