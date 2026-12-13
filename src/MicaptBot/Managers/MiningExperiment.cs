@@ -17,6 +17,9 @@ public sealed class MiningExperiment : IExperiment
     // Workers that are not needed wait this far from the depot.
     private const int BenchDistance = 8 * 32;
 
+    // Pixels a probe moves per frame at full speed (BWAPI UnitType Probe, top speed 4.92).
+    private const double ProbeTopSpeed = 4.92;
+
     private readonly ExperimentConfig _config;
     private readonly RunLog _log;
     private readonly StartBase _base;
@@ -41,6 +44,7 @@ public sealed class MiningExperiment : IExperiment
     private readonly string _enemyRace;
     private readonly string _startClock;
     private readonly int[]? _preferred; // field indexes, from config.PatchOrder
+    private readonly ArrivalResend? _resend;
 
     public MiningExperiment(Game game, RunLog log, ExperimentConfig config)
     {
@@ -55,6 +59,7 @@ public sealed class MiningExperiment : IExperiment
 
         _startClock = BaseSurvey.DescribeBase(game, _base).Clock;
         _preferred = config.PatchOrder is { } order ? Array.ConvertAll(order, rank => rank - 1) : null;
+        if (config.ResendLeadFrames is { } lead) _resend = new ArrivalResend(lead * ProbeTopSpeed);
         foreach (var mineral in _base.Base.Minerals) _minerals[mineral.Unit.GetID()] = mineral.Unit;
         WritePatches(game);
     }
@@ -95,6 +100,7 @@ public sealed class MiningExperiment : IExperiment
         _cargo.Forget(unitId);
         _detours.Finish(unitId);
         _routes.Forget(unitId);
+        _resend?.Forget(unitId);
         _returnPending.Remove(unitId);
         _assigned.Remove(unitId);
         _lastCommandFrame.Remove(unitId);
@@ -130,6 +136,7 @@ public sealed class MiningExperiment : IExperiment
             _log.AddRow("trips.csv", TripCsv.Header, TripCsv.Row(_log.RunId, _base.StartId, patch, trip));
 
         var change = _cargo.Observe(id, snapshot.Carrying);
+        if (Resend(worker, patch, snapshot, frame, gathered)) return;
         if (_config.Detour is { } detour
             && (Route(worker, patch, snapshot, detour, change, frame, gathered)
                 || Detour(worker, patch, snapshot, detour, change, frame, gathered))) return;
@@ -155,6 +162,19 @@ public sealed class MiningExperiment : IExperiment
         if (!MineralLock.NeedsGather(snapshot, patch.Patch.Id, worker.IsIdle())) return;
         if (_lastCommandFrame.TryGetValue(id, out var last) && frame - last < CommandCooldownFrames) return;
         if (worker.Gather(_minerals[patch.Patch.Id])) Commanded(frame, snapshot, gathered);
+    }
+
+    /// <returns>True when the gather was ordered again this frame.</returns>
+    private bool Resend(Unit worker, PatchMetrics home, WorkerSnapshot snapshot, int frame, int gathered)
+    {
+        if (_resend == null || _detours.IsOnDetour(snapshot.WorkerId) || snapshot.TargetId != home.Patch.Id) return false;
+        if (!_resend.Observe(snapshot.WorkerId, home.Patch.Id, snapshot.Order, snapshot.Carrying, snapshot.X, snapshot.Y))
+            return false;
+        if (!worker.Gather(_minerals[home.Patch.Id])) return false;
+
+        _resend.Sent(snapshot.WorkerId);
+        Commanded(frame, snapshot, gathered);
+        return true;
     }
 
     /// <returns>True while the detour owns the worker, so no other order is given.</returns>

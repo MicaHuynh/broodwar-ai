@@ -18,7 +18,8 @@ public sealed record ExperimentConfig(
     int FirstPatchRank = 1, // the first worker takes this field, counted from the nearest
     DetourSettings? Detour = null, // extra orders at delivery, see DetourSettings
     bool LockMinerals = true, // false leaves the game's own behaviour after the first order
-    int[]? PatchOrder = null) // distance ranks that win ties when workers are spread, first one first
+    int[]? PatchOrder = null, // distance ranks that win ties when workers are spread, first one first
+    int? ResendLeadFrames = null) // order the gather again this many frames of travel before the field
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -51,6 +52,8 @@ public sealed record ExperimentConfig(
             throw new FormatException("firstPatchRank starts at 1");
         if (config.PatchOrder != null && Array.Exists(config.PatchOrder, rank => rank < 1))
             throw new FormatException("patchOrder ranks start at 1");
+        if (config.ResendLeadFrames is < 0)
+            throw new FormatException("resendLeadFrames must not be negative");
 
         return config;
     }
