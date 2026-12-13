@@ -2,7 +2,7 @@
 
     uv run --project tools python tools/analyze_s22.py --commit <bot of S22> --s21 <bot of S21> [--experiment S23] [--also S25:<bot>]
 
-docs/decisions/0036, also used for S23 to S26 (0037 to 0040). Reads data/raw/ only and writes to tools/out/s22/. The usual mining spot and
+docs/decisions/0036, also used for S23 to S33 (0037 to 0046). Reads data/raw/ only and writes to tools/out/s22/. The usual mining spot and
 the baseline come from S21 (docs/decisions/0035): "one" fixes the spot, "two" is the baseline.
 """
 
@@ -40,6 +40,19 @@ def field_idle(track):
     return len(frames) / (8000 - 2000) * 100, (sum(gaps) / len(gaps) if gaps else 0.0)
 
 
+def cycle_frames(track):
+    """Mean frames from one stint start on the field to the next: a stint plus the idle gap after it.
+
+    Minerals per 6000 frames are 8 * 6000 / cycle, without the 8 mineral steps of the income
+    (docs/decisions/0046).
+    """
+    t = track[(track["frame"] >= 2000) & (track["frame"] < 8000)].sort_values(["worker_id", "frame"])
+    run = (t["order"] != t.groupby("worker_id")["order"].shift()).cumsum()
+    starts = sorted(t[t["order"] == "MiningMinerals"].groupby(run)["frame"].min())
+    starts = [s for s in starts if s > 2000]
+    return (starts[-1] - starts[0]) / (len(starts) - 1)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--commit", required=True, help="git hash of the bot that ran S22")
@@ -66,10 +79,12 @@ def main():
         income = int(run["gathered"] - run["gathered_2000"])
         passed = shifted <= MAX_SHIFTED and stalled <= MAX_STALLED and income >= baseline
         busy, gap = field_idle(track)
+        cycle = cycle_frames(track)
         rows.append(dict(variant=name, stints=len(s), shifted_percent=round(shifted, 1), stalled_percent=round(stalled, 1),
                          stint_median=mining_runs(track).median(), wait_mean=round(s["wait"].mean(), 1),
                          busy_percent=round(busy, 1), idle_per_change=round(gap, 1),
-                         income=income, commands=int(run["commands"]),
+                         income=income, commands=int(run["commands"]), cycle_frames=round(cycle, 2),
+                         rate=round(8 * 6000 / cycle, 1),
                          verdict="" if name.startswith("two") else ("passes" if passed else "fails")))
     table = pd.DataFrame(rows)
     table.to_csv(out / "summary.csv", index=False)
