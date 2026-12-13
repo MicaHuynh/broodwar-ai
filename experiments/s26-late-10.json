@@ -1,0 +1,16 @@
+{
+  // S26: as S25, released 10 frames before the miner's order timer runs out (docs/decisions/0040).
+  "experiment": "S26",
+  "variant": "late-10",
+  "map": "CircuitBreaker-lab36-*.scx",
+  "frames": 8000,
+  "workers": 2,
+  "localSpeedMs": 0,
+  "track": true,
+  "patchOrder": [2],
+  "patchOrderOnly": true,
+  "hold": { "pixels": 80, "releaseLeadFrames": 10, "stintFrames": 82, "spamEveryFrames": 8, "byTimer": true },
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "5h": 1 },
+  "enemyRace": "Terran"
+}
