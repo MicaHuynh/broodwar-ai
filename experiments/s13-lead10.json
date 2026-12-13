@@ -1,0 +1,18 @@
+{
+  // S13: order the gather again 10 frames of travel before the field, 9 probes at 5h (docs/decisions/0027).
+  "experiment": "S13",
+  "variant": "lead10",
+  "map": "CircuitBreaker-lab36-*.scx",
+  "frames": 8000,
+  "workers": 9,
+  "localSpeedMs": 0,
+  "track": true,
+  "resendLeadFrames": 10,
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "5h": 1 },
+  "enemyRace": "Terran",
+
+  // Fixed before the run: the resend works if the best lead cuts the frames standing still
+  // before mining by at least stillFramesCut and costs at most incomeLossPercent of income.
+  "thresholds": { "stillFramesCut": 2.0, "incomeLossPercent": 1.0 }
+}
