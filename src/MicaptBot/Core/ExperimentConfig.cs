@@ -23,7 +23,8 @@ public sealed record ExperimentConfig(
     bool ResendLearned = false, // learn the lead distance per field; false turns frames into pixels at top speed
     bool PatchOrderOnly = false, // workers go only to the fields in patchOrder
     HoldSettings? Hold = null, // stop short of a busy field, see FieldHold
-    int? FirstApproachPixels = null) // bring a field's later workers in beside its first miner, see FirstApproach
+    int? FirstApproachPixels = null, // bring a field's later workers in beside its first miner, see FirstApproach
+    bool SwapOnRetarget = false) // keep the field the game moves a worker to and send one of its workers back, see FieldSwap
 {
     private static readonly JsonSerializerOptions Options = new()
     {

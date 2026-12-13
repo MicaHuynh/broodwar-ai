@@ -48,6 +48,9 @@ public sealed class MiningExperiment : IExperiment
     private readonly FieldHold? _hold;
     private readonly FirstApproach? _approach;
     private readonly HashSet<int> _approachDone = new(); // workers that mined or got their waypoint
+    private readonly Dictionary<int, int> _fieldOf = new(); // reused when a swap looks for a partner
+    private readonly Dictionary<int, bool> _carrying = new(); // last seen cargo of each worker
+    private readonly Dictionary<int, PatchMetrics> _patchById = new();
 
     public MiningExperiment(Game game, RunLog log, ExperimentConfig config)
     {
@@ -68,6 +71,7 @@ public sealed class MiningExperiment : IExperiment
             hold.QuickChangeFrames, hold.MinWaitFrames, hold.ByBeat, hold.OnlySwitched);
         if (config.FirstApproachPixels is { } pixels) _approach = new FirstApproach(pixels);
         foreach (var mineral in _base.Base.Minerals) _minerals[mineral.Unit.GetID()] = mineral.Unit;
+        foreach (var patch in _base.Patches) _patchById[patch.Patch.Id] = patch;
         WritePatches(game);
     }
 
@@ -113,6 +117,7 @@ public sealed class MiningExperiment : IExperiment
         _approachDone.Remove(unitId);
         _returnPending.Remove(unitId);
         _assigned.Remove(unitId);
+        _carrying.Remove(unitId);
         _lastCommandFrame.Remove(unitId);
     }
 
@@ -146,6 +151,8 @@ public sealed class MiningExperiment : IExperiment
             _log.AddRow("trips.csv", TripCsv.Header, TripCsv.Row(_log.RunId, _base.StartId, patch, trip));
 
         var change = _cargo.Observe(id, snapshot.Carrying);
+        _carrying[id] = snapshot.Carrying;
+        if (_config.SwapOnRetarget && Swap(patch, snapshot, frame, gathered)) patch = _assigned[id];
         if (Approach(worker, patch, snapshot, frame, gathered)) return;
         if (Hold(worker, patch, snapshot, frame, gathered)) return;
         if (Resend(worker, patch, snapshot, frame, gathered)) return;
@@ -174,6 +181,32 @@ public sealed class MiningExperiment : IExperiment
         if (!MineralLock.NeedsGather(snapshot, patch.Patch.Id, worker.IsIdle())) return;
         if (_lastCommandFrame.TryGetValue(id, out var last) && frame - last < CommandCooldownFrames) return;
         if (worker.Gather(_minerals[patch.Patch.Id])) Commanded(frame, snapshot, gathered);
+    }
+
+    // A worker the game moved counts only when it was at its own field: the game moves it on arrival.
+    // A mining worker stands about 45 pixels from the field's center.
+    private const double SwapArrivedPixels = 64;
+
+    /// <returns>True when the worker now belongs to the field the game sent it to.</returns>
+    private bool Swap(PatchMetrics home, WorkerSnapshot snapshot, int frame, int gathered)
+    {
+        var id = snapshot.WorkerId;
+        if (snapshot.Carrying || snapshot.Order != "MoveToMinerals" || snapshot.TargetId == home.Patch.Id) return false;
+        if (!_patchById.TryGetValue(snapshot.TargetId, out var target)) return false;
+        if (_detours.IsOnDetour(id) || _routes.IsActive(id)) return false;
+        var box = home.Patch.Box;
+        var distance = Math.Sqrt(Math.Pow(snapshot.X - box.CenterX, 2) + Math.Pow(snapshot.Y - box.CenterY, 2));
+        if (distance > SwapArrivedPixels) return false;
+
+        _fieldOf.Clear();
+        foreach (var (worker, field) in _assigned) _fieldOf[worker] = field.Patch.Id;
+        var partner = FieldSwap.PickPartner(id, target.Patch.Id, _fieldOf, _carrying);
+        if (partner < 0) return false;
+
+        _assigned[id] = target;
+        _assigned[partner] = home;
+        _log.AddEvent(_events.Format(frame, "swap", snapshot, gathered));
+        return true;
     }
 
     /// <returns>True while the first approach owns the worker, so no other order is given.</returns>
