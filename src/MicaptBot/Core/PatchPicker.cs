@@ -5,12 +5,22 @@ public static class PatchPicker
 {
     /// <param name="workersPerPatch">Workers already on each field, fields ordered nearest first.</param>
     /// <param name="firstIndex">Fields before this one are never used.</param>
-    /// <returns>The index of the field with the fewest workers; ties go to the nearest.</returns>
-    public static int Pick(IReadOnlyList<int> workersPerPatch, int firstIndex = 0)
+    /// <param name="preferred">
+    /// Field indexes that win ties, first one first; other fields come after them, nearest first.
+    /// </param>
+    /// <returns>The index of a field with the fewest workers.</returns>
+    public static int Pick(IReadOnlyList<int> workersPerPatch, int firstIndex = 0, IReadOnlyList<int>? preferred = null)
     {
-        var best = firstIndex;
-        for (var i = firstIndex + 1; i < workersPerPatch.Count; i++)
-            if (workersPerPatch[i] < workersPerPatch[best]) best = i;
+        var best = -1;
+        if (preferred != null)
+        {
+            foreach (var i in preferred)
+                if (i >= firstIndex && i < workersPerPatch.Count && (best < 0 || workersPerPatch[i] < workersPerPatch[best]))
+                    best = i;
+        }
+
+        for (var i = firstIndex; i < workersPerPatch.Count; i++)
+            if (best < 0 || workersPerPatch[i] < workersPerPatch[best]) best = i;
 
         return best;
     }

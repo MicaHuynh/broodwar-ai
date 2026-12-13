@@ -40,6 +40,7 @@ public sealed class MiningExperiment : IExperiment
     private int? _enemySeenFrame;
     private readonly string _enemyRace;
     private readonly string _startClock;
+    private readonly int[]? _preferred; // field indexes, from config.PatchOrder
 
     public MiningExperiment(Game game, RunLog log, ExperimentConfig config)
     {
@@ -53,6 +54,7 @@ public sealed class MiningExperiment : IExperiment
             ?? throw new InvalidOperationException("No base found at our start position");
 
         _startClock = BaseSurvey.DescribeBase(game, _base).Clock;
+        _preferred = config.PatchOrder is { } order ? Array.ConvertAll(order, rank => rank - 1) : null;
         foreach (var mineral in _base.Base.Minerals) _minerals[mineral.Unit.GetID()] = mineral.Unit;
         WritePatches(game);
     }
@@ -235,7 +237,7 @@ public sealed class MiningExperiment : IExperiment
         {
             var workers = new int[_base.Patches.Count];
             foreach (var taken in _assigned.Values) workers[taken.DistanceRank - 1]++;
-            return _assigned[id] = _base.Patches[PatchPicker.Pick(workers, _config.FirstPatchRank - 1)];
+            return _assigned[id] = _base.Patches[PatchPicker.Pick(workers, _config.FirstPatchRank - 1, _preferred)];
         }
 
         var depot = new Position(_base.Depot.CenterX, _base.Depot.CenterY);

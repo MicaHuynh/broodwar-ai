@@ -17,7 +17,8 @@ public sealed record ExperimentConfig(
     StallSettings? Stall = null, // set for the departure stall test instead of mining
     int FirstPatchRank = 1, // the first worker takes this field, counted from the nearest
     DetourSettings? Detour = null, // extra orders at delivery, see DetourSettings
-    bool LockMinerals = true) // false leaves the game's own behaviour after the first order
+    bool LockMinerals = true, // false leaves the game's own behaviour after the first order
+    int[]? PatchOrder = null) // distance ranks that win ties when workers are spread, first one first
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -48,6 +49,8 @@ public sealed record ExperimentConfig(
 
         if (config.FirstPatchRank < 1)
             throw new FormatException("firstPatchRank starts at 1");
+        if (config.PatchOrder != null && Array.Exists(config.PatchOrder, rank => rank < 1))
+            throw new FormatException("patchOrder ranks start at 1");
 
         return config;
     }
