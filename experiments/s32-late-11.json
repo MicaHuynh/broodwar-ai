@@ -1,0 +1,16 @@
+{
+  // S32: S31 late-11 again, 3 matches (docs/decisions/0045).
+  "experiment": "S32",
+  "variant": "late-11",
+  "map": "CircuitBreaker-lab36-*.scx",
+  "frames": 8000,
+  "workers": 2,
+  "localSpeedMs": 0,
+  "track": true,
+  "patchOrder": [2],
+  "patchOrderOnly": true,
+  "hold": { "pixels": 80, "releaseLeadFrames": 11, "stintFrames": 82, "spamEveryFrames": 8, "byTimer": true, "byBeat": false },
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "5h": 3 },
+  "enemyRace": "Terran"
+}
