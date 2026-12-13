@@ -1,0 +1,18 @@
+{
+  // S15: resend at 13 frames and every field detours, 25 probes at 5h (docs/decisions/0029, corrected).
+  "experiment": "S15",
+  "variant": "combo-25",
+  "map": "CircuitBreaker-lab36-*.scx",
+  "frames": 8000,
+  "workers": 25,
+  "localSpeedMs": 0,
+  "resendLeadFrames": 13,
+  "resendLearned": true,
+  "detour": { "viaByRank": { "1": 2, "2": 3, "3": 4, "4": 5, "5": 6, "6": 7, "7": 8, "8": 9, "9": 1 }, "resumeFrames": 4 },
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "5h": 1 },
+  "enemyRace": "Terran",
+
+  // Fixed before the run: a level reaches the most at reachPercent of the ceiling (5h, E2).
+  "thresholds": { "ceiling": 5356, "reachPercent": 99.0, "betterByProbes": 2 }
+}
