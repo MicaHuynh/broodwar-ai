@@ -1,0 +1,16 @@
+{
+  // S22: two probes on field 2 at 5h, the second one held short of the busy field, released 13 frames early (docs/decisions/0036).
+  "experiment": "S22",
+  "variant": "hold-13",
+  "map": "CircuitBreaker-lab36-*.scx",
+  "frames": 8000,
+  "workers": 2,
+  "localSpeedMs": 0,
+  "track": true,
+  "patchOrder": [2],
+  "patchOrderOnly": true,
+  "hold": { "pixels": 80, "releaseLeadFrames": 13, "stintFrames": 82 },
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "5h": 1 },
+  "enemyRace": "Terran"
+}
