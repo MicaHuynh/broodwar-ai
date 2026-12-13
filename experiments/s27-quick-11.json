@@ -1,0 +1,16 @@
+{
+  // S27: as S26 late-11, a stint after at most 3 idle frames is expected to end with the miner's order timer (docs/decisions/0041).
+  "experiment": "S27",
+  "variant": "quick-11",
+  "map": "CircuitBreaker-lab36-*.scx",
+  "frames": 8000,
+  "workers": 2,
+  "localSpeedMs": 0,
+  "track": true,
+  "patchOrder": [2],
+  "patchOrderOnly": true,
+  "hold": { "pixels": 80, "releaseLeadFrames": 11, "stintFrames": 82, "spamEveryFrames": 8, "byTimer": true, "quickChangeFrames": 3 },
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "5h": 1 },
+  "enemyRace": "Terran"
+}
