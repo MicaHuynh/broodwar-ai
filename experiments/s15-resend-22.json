@@ -1,0 +1,17 @@
+{
+  // S15: gather ordered again 13 frames before the stop, 22 probes at 5h (docs/decisions/0029).
+  "experiment": "S15",
+  "variant": "resend-22",
+  "map": "CircuitBreaker-lab36-*.scx",
+  "frames": 8000,
+  "workers": 22,
+  "localSpeedMs": 0,
+  "resendLeadFrames": 13,
+  "resendLearned": true,
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "5h": 1 },
+  "enemyRace": "Terran",
+
+  // Fixed before the run: a level reaches the most at reachPercent of the ceiling (5h, E2).
+  "thresholds": { "ceiling": 5356, "reachPercent": 99.0, "betterByProbes": 2 }
+}
