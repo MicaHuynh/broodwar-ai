@@ -1,0 +1,13 @@
+{
+  // S35: 36 probes on all nine fields at 5h with the field lock only, frame by frame, to compare a full base with one full field (docs/decisions/0047).
+  "experiment": "S35",
+  "variant": "base-36",
+  "map": "CircuitBreaker-lab36-*.scx",
+  "frames": 8000,
+  "workers": 36,
+  "localSpeedMs": 0,
+  "track": true,
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "5h": 1 },
+  "enemyRace": "Terran"
+}
