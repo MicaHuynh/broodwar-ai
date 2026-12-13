@@ -1,0 +1,20 @@
+{
+  // S20: resend, every field detours, slow fields first, 20 probes at 10h over 60000 frames on fields of 20000 minerals (docs/decisions/0034).
+  "experiment": "S20",
+  "variant": "slow-20",
+  "map": "CircuitBreaker-lab36r-*.scx",
+  "frames": 62000,
+  "workers": 20,
+  "localSpeedMs": 0,
+  "resendLeadFrames": 13,
+  "resendLearned": true,
+  "detour": { "viaByRank": { "1": 2, "2": 3, "3": 4, "4": 5, "5": 6, "6": 7, "7": 8, "8": 9, "9": 1 }, "resumeFrames": 4 },
+  // Field ranks by distance, slowest round trip first at this position (docs/decisions/0030, 0032).
+  "patchOrder": [6, 8, 1, 9, 2, 5, 7, 4, 3],
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "10h": 1 },
+  "enemyRace": "Terran",
+
+  // Fixed before the run: the long ceiling at 10h (S19), in minerals per 6000 frames.
+  "thresholds": { "ceiling": 5389.6, "reachPercent": 99.0, "betterByProbes": 2 }
+}
