@@ -1,0 +1,14 @@
+{
+  // S41: resend only, 18 probes at 10h, frame by frame (docs/decisions/0055).
+  "experiment": "S41",
+  "variant": "resend-10h-18",
+  "map": "CircuitBreaker-lab36-*.scx",
+  "frames": 8000,
+  "workers": 18,
+  "localSpeedMs": 0,
+  "resendLeadFrames": 13,
+  "resendLearned": true,
+  "track": true,
+  "runs": { "10h": 1 },
+  "enemyRace": "Terran"
+}
