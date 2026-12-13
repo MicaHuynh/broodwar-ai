@@ -1,0 +1,13 @@
+{
+  // S38: field lock only, slow fields first, 18 probes at 7h, frame by frame (docs/decisions/0052).
+  "experiment": "S38",
+  "variant": "lock-18",
+  "map": "CircuitBreaker-lab36-*.scx",
+  "frames": 8000,
+  "workers": 18,
+  "localSpeedMs": 0,
+  "patchOrder": [6, 8, 1, 5, 7, 9, 3, 4, 2],
+  "track": true,
+  "runs": { "7h": 1 },
+  "enemyRace": "Terran"
+}
