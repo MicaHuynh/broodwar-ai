@@ -50,6 +50,7 @@ public sealed class MiningExperiment : IExperiment
     private readonly HashSet<int> _approachDone = new(); // workers that mined or got their waypoint
     private readonly Dictionary<int, int> _fieldOf = new(); // reused when a swap looks for a partner
     private readonly Dictionary<int, bool> _carrying = new(); // last seen cargo of each worker
+    private readonly Dictionary<int, int> _lastTarget = new(); // last frame's target of each worker
     private readonly Dictionary<int, PatchMetrics> _patchById = new();
 
     public MiningExperiment(Game game, RunLog log, ExperimentConfig config)
@@ -118,6 +119,7 @@ public sealed class MiningExperiment : IExperiment
         _returnPending.Remove(unitId);
         _assigned.Remove(unitId);
         _carrying.Remove(unitId);
+        _lastTarget.Remove(unitId);
         _lastCommandFrame.Remove(unitId);
     }
 
@@ -152,7 +154,10 @@ public sealed class MiningExperiment : IExperiment
 
         var change = _cargo.Observe(id, snapshot.Carrying);
         _carrying[id] = snapshot.Carrying;
-        if (_config.SwapOnRetarget && Swap(patch, snapshot, frame, gathered)) patch = _assigned[id];
+        var lastTarget = _lastTarget.TryGetValue(id, out var target) ? target : -1;
+        _lastTarget[id] = snapshot.TargetId;
+        if (_config.SwapOnRetarget && lastTarget == patch.Patch.Id && Swap(patch, snapshot, frame, gathered))
+            patch = _assigned[id];
         if (Approach(worker, patch, snapshot, frame, gathered)) return;
         if (Hold(worker, patch, snapshot, frame, gathered)) return;
         if (Resend(worker, patch, snapshot, frame, gathered)) return;
@@ -187,6 +192,7 @@ public sealed class MiningExperiment : IExperiment
     // A mining worker stands about 45 pixels from the field's center.
     private const double SwapArrivedPixels = 64;
 
+    /// <summary>Called only when the worker's target was its own field one frame ago: the game just moved it.</summary>
     /// <returns>True when the worker now belongs to the field the game sent it to.</returns>
     private bool Swap(PatchMetrics home, WorkerSnapshot snapshot, int frame, int gathered)
     {
