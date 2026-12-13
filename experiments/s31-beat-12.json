@@ -1,0 +1,16 @@
+{
+  // S31: as S30 (variant beat-12), with no spammed gather in the 3 frames before the release (docs/decisions/0045).
+  "experiment": "S31",
+  "variant": "beat-12",
+  "map": "CircuitBreaker-lab36-*.scx",
+  "frames": 8000,
+  "workers": 2,
+  "localSpeedMs": 0,
+  "track": true,
+  "patchOrder": [2],
+  "patchOrderOnly": true,
+  "hold": { "pixels": 80, "releaseLeadFrames": 12, "stintFrames": 82, "spamEveryFrames": 8, "byTimer": true, "byBeat": true },
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "5h": 1 },
+  "enemyRace": "Terran"
+}
