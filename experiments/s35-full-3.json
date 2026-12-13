@@ -1,0 +1,15 @@
+{
+  // S35: 3 probes on field rank 2 at 5h with the field lock only, frame by frame, to see how a full field changes miners (docs/decisions/0047).
+  "experiment": "S35",
+  "variant": "full-3",
+  "map": "CircuitBreaker-lab36-*.scx",
+  "frames": 8000,
+  "workers": 3,
+  "localSpeedMs": 0,
+  "track": true,
+  "patchOrder": [2],
+  "patchOrderOnly": true,
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "5h": 1 },
+  "enemyRace": "Terran"
+}
