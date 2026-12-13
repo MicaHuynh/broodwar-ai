@@ -1,0 +1,20 @@
+{
+  // S17: resend, every field detours, the third probe goes to the slow fields first, 22 probes at 5h (docs/decisions/0031).
+  "experiment": "S17",
+  "variant": "slow-22",
+  "map": "CircuitBreaker-lab36-*.scx",
+  "frames": 8000,
+  "workers": 22,
+  "localSpeedMs": 0,
+  "resendLeadFrames": 13,
+  "resendLearned": true,
+  "detour": { "viaByRank": { "1": 2, "2": 3, "3": 4, "4": 5, "5": 6, "6": 7, "7": 8, "8": 9, "9": 1 }, "resumeFrames": 4 },
+  // Field ranks by distance, slowest round trip first (docs/decisions/0030).
+  "patchOrder": [8, 6, 7, 4, 9, 1, 5, 3, 2],
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "5h": 1 },
+  "enemyRace": "Terran",
+
+  // Fixed before the run: a level reaches the most at reachPercent of the ceiling (5h, E2).
+  "thresholds": { "ceiling": 5356, "reachPercent": 99.0, "betterByProbes": 2 }
+}
