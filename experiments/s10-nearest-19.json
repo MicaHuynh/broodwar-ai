@@ -1,0 +1,16 @@
+{
+  // S10: the third probe of a field goes to the slow fields first (nearest first, 19 probes), docs/decisions/0023.
+  "experiment": "S10",
+  "variant": "nearest-19",
+  "map": "CircuitBreaker-lab36-*.scx",
+  "frames": 8000,
+  "workers": 19,
+  "localSpeedMs": 0,
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "5h": 1 },
+  "enemyRace": "Terran",
+
+  // Fixed before the run: a level reaches the most if its income of frames 2000-8000 is at least
+  // this share of the E2 mean at 5h with 27 to 36 probes.
+  "thresholds": { "ceiling": 5356, "reachPercent": 99.0, "betterByProbes": 2 }
+}
