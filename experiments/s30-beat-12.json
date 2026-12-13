@@ -1,0 +1,16 @@
+{
+  // S30: as S26 late-11, the miner's end found on its order beat; released 12 frames before it (docs/decisions/0045).
+  "experiment": "S30",
+  "variant": "beat-12",
+  "map": "CircuitBreaker-lab36-*.scx",
+  "frames": 8000,
+  "workers": 2,
+  "localSpeedMs": 0,
+  "track": true,
+  "patchOrder": [2],
+  "patchOrderOnly": true,
+  "hold": { "pixels": 80, "releaseLeadFrames": 12, "stintFrames": 82, "spamEveryFrames": 8, "byTimer": true, "byBeat": true },
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "5h": 1 },
+  "enemyRace": "Terran"
+}
