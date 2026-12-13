@@ -183,7 +183,7 @@ public sealed class MiningExperiment : IExperiment
 
         var id = snapshot.WorkerId;
         var mining = snapshot.Order == "MiningMinerals";
-        _approach.ObserveMiner(home.Patch.Id, mining, snapshot.X, snapshot.Y);
+        _approach.Observe(id, home.Patch.Id, mining, snapshot.X, snapshot.Y);
         if (_approach.IsApproaching(id))
         {
             if (_approach.Arrived(id, snapshot.X, snapshot.Y, worker.IsIdle()) && worker.Gather(_minerals[home.Patch.Id]))
@@ -197,7 +197,7 @@ public sealed class MiningExperiment : IExperiment
 
         if (mining) _approachDone.Add(id);
         if (_approachDone.Contains(id) || snapshot.Carrying) return false;
-        if (_approach.Start(id, home.Patch.Id, _base.Depot.CenterX, _base.Depot.CenterY) is not { } point) return false;
+        if (_approach.Start(id, home.Patch.Id, snapshot.X, snapshot.Y) is not { } point) return false;
 
         _approachDone.Add(id);
         if (worker.Move(new Position(point.X, point.Y))) Commanded(frame, snapshot, gathered);
