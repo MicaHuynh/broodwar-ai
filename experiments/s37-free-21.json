@@ -1,0 +1,12 @@
+{
+  // S37: reference, no field lock and no other trick, the game spreads 21 probes at 5h over 60000 frames (docs/decisions/0051).
+  "experiment": "S37",
+  "variant": "free-21",
+  "map": "CircuitBreaker-lab36r-*.scx",
+  "frames": 62000,
+  "workers": 21,
+  "localSpeedMs": 0,
+  "lockMinerals": false,
+  "runs": { "5h": 1 },
+  "enemyRace": "Terran"
+}

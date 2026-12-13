@@ -1,0 +1,15 @@
+{
+  // S37: S20 combo plus swapping workers when the game moves one to a free field, 18 probes at 5h over 60000 frames (docs/decisions/0051).
+  "experiment": "S37",
+  "variant": "swap-18",
+  "map": "CircuitBreaker-lab36r-*.scx",
+  "frames": 62000,
+  "workers": 18,
+  "localSpeedMs": 0,
+  "resendLeadFrames": 13,
+  "resendLearned": true,
+  "detour": { "viaByRank": { "1": 2, "2": 3, "3": 4, "4": 5, "5": 6, "6": 7, "7": 8, "8": 9, "9": 1 }, "resumeFrames": 4 },
+  "patchOrder": [8, 6, 7, 4, 9, 1, 5, 3, 2],
+  "swapOnRetarget": true,  "runs": { "5h": 1 },
+  "enemyRace": "Terran"
+}
