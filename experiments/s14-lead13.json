@@ -1,0 +1,19 @@
+{
+  // S14: order the gather again 13 frames before the worker stops, lead learned per field, 9 probes at 5h (docs/decisions/0028).
+  "experiment": "S14",
+  "variant": "lead13",
+  "map": "CircuitBreaker-lab36-*.scx",
+  "frames": 8000,
+  "workers": 9,
+  "localSpeedMs": 0,
+  "track": true,
+  "resendLeadFrames": 13,
+  "resendLearned": true,
+  // Matches per start position, run by run_batch.ps1.
+  "runs": { "5h": 1 },
+  "enemyRace": "Terran",
+
+  // Fixed before the run, as S13; lead 4 is as good as 13 if its still frames are at most
+  // sameAsThirteen above those of lead 13.
+  "thresholds": { "stillFramesCut": 2.0, "incomeLossPercent": 1.0, "sameAsThirteen": 0.5 }
+}
