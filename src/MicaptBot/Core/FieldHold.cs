@@ -27,6 +27,12 @@ public sealed class FieldHold
     /// <summary>After a quick change of miner the stint ends with the order timer instead (S26 tracks, docs/decisions/0040).</summary>
     public const int QuickTimerEndOffset = 0;
 
+    /// <summary>
+    /// No spammed gather this close before the release: BWAPI drops a repeat of a command still in
+    /// flight, so the release would be lost (S30 tracks, docs/decisions/0045).
+    /// </summary>
+    public const int ReleaseGuardFrames = 3;
+
     private readonly double _holdPixels;
     private readonly int _releaseLeadFrames;
     private readonly int _stintFrames;
@@ -120,6 +126,8 @@ public sealed class FieldHold
             }
 
             if (_spamEveryFrames <= 0 || frame - lastOrder < _spamEveryFrames) return HoldDecision.Keep;
+            if (miner.End != int.MaxValue && miner.End - _releaseLeadFrames - frame <= ReleaseGuardFrames)
+                return HoldDecision.Keep;
 
             _held[workerId] = frame;
             return HoldDecision.Regather;

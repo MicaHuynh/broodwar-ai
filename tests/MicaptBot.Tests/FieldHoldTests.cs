@@ -75,7 +75,7 @@ public sealed class FieldHoldTests
         Assert.Equal(HoldDecision.Keep, hold.Decide(2, Field, "MoveToMinerals", false, 50, 157));
         Assert.Equal(HoldDecision.Regather, hold.Decide(2, Field, "MoveToMinerals", false, 50, 158));
         Assert.Equal(HoldDecision.Keep, hold.Decide(2, Field, "MoveToMinerals", false, 50, 165));
-        Assert.Equal(HoldDecision.Regather, hold.Decide(2, Field, "MoveToMinerals", false, 50, 166));
+        Assert.Equal(HoldDecision.Keep, hold.Decide(2, Field, "MoveToMinerals", false, 50, 166)); // release in 3
         Assert.Equal(HoldDecision.Keep, hold.Decide(2, Field, "MoveToMinerals", false, 50, 168));
         Assert.Equal(HoldDecision.Release, hold.Decide(2, Field, "MoveToMinerals", false, 50, 169));
         Assert.Equal(HoldDecision.None, hold.Decide(2, Field, "MoveToMinerals", false, 50, 170));
@@ -91,8 +91,10 @@ public sealed class FieldHoldTests
         // Ends at 110 + 70 + 5 = 185, so release once 12 frames or fewer are left, at 173.
         hold.ObserveMiner(Field, 1, mining: true, frame: 110, orderTimer: 70);
         Assert.Equal(HoldDecision.Regather, hold.Decide(2, Field, "MoveToMinerals", false, 50, 110));
+        hold.ObserveMiner(Field, 1, mining: true, frame: 168, orderTimer: 12);
+        Assert.Equal(HoldDecision.Regather, hold.Decide(2, Field, "MoveToMinerals", false, 50, 168));
         hold.ObserveMiner(Field, 1, mining: true, frame: 172, orderTimer: 8);
-        Assert.Equal(HoldDecision.Regather, hold.Decide(2, Field, "MoveToMinerals", false, 50, 172));
+        Assert.Equal(HoldDecision.Keep, hold.Decide(2, Field, "MoveToMinerals", false, 50, 172)); // release next frame
         hold.ObserveMiner(Field, 1, mining: true, frame: 173, orderTimer: 7);
         Assert.Equal(HoldDecision.Release, hold.Decide(2, Field, "MoveToMinerals", false, 50, 173));
     }
