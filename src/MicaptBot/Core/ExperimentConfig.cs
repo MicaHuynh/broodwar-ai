@@ -22,7 +22,8 @@ public sealed record ExperimentConfig(
     int? ResendLeadFrames = null, // order the gather again this many frames before the worker stops
     bool ResendLearned = false, // learn the lead distance per field; false turns frames into pixels at top speed
     bool PatchOrderOnly = false, // workers go only to the fields in patchOrder
-    HoldSettings? Hold = null) // stop short of a busy field, see FieldHold
+    HoldSettings? Hold = null, // stop short of a busy field, see FieldHold
+    int? FirstApproachPixels = null) // bring a field's later workers in beside its first miner, see FirstApproach
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -60,6 +61,8 @@ public sealed record ExperimentConfig(
         if (config.Hold is { } hold && (hold.Pixels <= 0 || hold.ReleaseLeadFrames < 0 || hold.StintFrames <= hold.ReleaseLeadFrames
             || hold.SpamEveryFrames < 0))
             throw new FormatException("hold needs positive pixels and a release lead shorter than the stint");
+        if (config.FirstApproachPixels is <= 0)
+            throw new FormatException("firstApproachPixels must be positive");
         if (config.ResendLeadFrames is < 0)
             throw new FormatException("resendLeadFrames must not be negative");
 

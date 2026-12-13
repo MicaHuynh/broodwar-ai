@@ -46,6 +46,8 @@ public sealed class MiningExperiment : IExperiment
     private readonly int[]? _preferred; // field indexes, from config.PatchOrder
     private readonly ArrivalResend? _resend;
     private readonly FieldHold? _hold;
+    private readonly FirstApproach? _approach;
+    private readonly HashSet<int> _approachDone = new(); // workers that mined or got their waypoint
 
     public MiningExperiment(Game game, RunLog log, ExperimentConfig config)
     {
@@ -64,6 +66,7 @@ public sealed class MiningExperiment : IExperiment
             _resend = new ArrivalResend(lead, config.ResendLearned ? null : lead * ProbeTopSpeed);
         if (config.Hold is { } hold) _hold = new FieldHold(hold.Pixels, hold.ReleaseLeadFrames, hold.StintFrames, hold.SpamEveryFrames, hold.ByTimer,
             hold.QuickChangeFrames, hold.MinWaitFrames, hold.ByBeat);
+        if (config.FirstApproachPixels is { } pixels) _approach = new FirstApproach(pixels);
         foreach (var mineral in _base.Base.Minerals) _minerals[mineral.Unit.GetID()] = mineral.Unit;
         WritePatches(game);
     }
@@ -106,6 +109,8 @@ public sealed class MiningExperiment : IExperiment
         _routes.Forget(unitId);
         _resend?.Forget(unitId);
         _hold?.Forget(unitId);
+        _approach?.Finish(unitId);
+        _approachDone.Remove(unitId);
         _returnPending.Remove(unitId);
         _assigned.Remove(unitId);
         _lastCommandFrame.Remove(unitId);
@@ -141,6 +146,7 @@ public sealed class MiningExperiment : IExperiment
             _log.AddRow("trips.csv", TripCsv.Header, TripCsv.Row(_log.RunId, _base.StartId, patch, trip));
 
         var change = _cargo.Observe(id, snapshot.Carrying);
+        if (Approach(worker, patch, snapshot, frame, gathered)) return;
         if (Hold(worker, patch, snapshot, frame, gathered)) return;
         if (Resend(worker, patch, snapshot, frame, gathered)) return;
         if (_config.Detour is { } detour
@@ -168,6 +174,35 @@ public sealed class MiningExperiment : IExperiment
         if (!MineralLock.NeedsGather(snapshot, patch.Patch.Id, worker.IsIdle())) return;
         if (_lastCommandFrame.TryGetValue(id, out var last) && frame - last < CommandCooldownFrames) return;
         if (worker.Gather(_minerals[patch.Patch.Id])) Commanded(frame, snapshot, gathered);
+    }
+
+    /// <returns>True while the first approach owns the worker, so no other order is given.</returns>
+    private bool Approach(Unit worker, PatchMetrics home, WorkerSnapshot snapshot, int frame, int gathered)
+    {
+        if (_approach == null) return false;
+
+        var id = snapshot.WorkerId;
+        var mining = snapshot.Order == "MiningMinerals";
+        _approach.ObserveMiner(home.Patch.Id, mining, snapshot.X, snapshot.Y);
+        if (_approach.IsApproaching(id))
+        {
+            if (_approach.Arrived(id, snapshot.X, snapshot.Y, worker.IsIdle()) && worker.Gather(_minerals[home.Patch.Id]))
+            {
+                _approach.Finish(id);
+                Commanded(frame, snapshot, gathered);
+            }
+
+            return true;
+        }
+
+        if (mining) _approachDone.Add(id);
+        if (_approachDone.Contains(id) || snapshot.Carrying) return false;
+        if (_approach.Start(id, home.Patch.Id, _base.Depot.CenterX, _base.Depot.CenterY) is not { } point) return false;
+
+        _approachDone.Add(id);
+        if (worker.Move(new Position(point.X, point.Y))) Commanded(frame, snapshot, gathered);
+        else _approach.Finish(id);
+        return true;
     }
 
     /// <returns>True while the hold owns the worker, so no other order is given.</returns>
