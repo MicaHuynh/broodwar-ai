@@ -57,7 +57,8 @@ public sealed record ExperimentConfig(
             throw new FormatException("patchOrder ranks start at 1");
         if (config.PatchOrderOnly && (config.PatchOrder == null || config.PatchOrder.Length == 0))
             throw new FormatException("patchOrderOnly needs patchOrder");
-        if (config.Hold is { } hold && (hold.Pixels <= 0 || hold.ReleaseLeadFrames < 0 || hold.StintFrames <= hold.ReleaseLeadFrames))
+        if (config.Hold is { } hold && (hold.Pixels <= 0 || hold.ReleaseLeadFrames < 0 || hold.StintFrames <= hold.ReleaseLeadFrames
+            || hold.SpamEveryFrames < 0))
             throw new FormatException("hold needs positive pixels and a release lead shorter than the stint");
         if (config.ResendLeadFrames is < 0)
             throw new FormatException("resendLeadFrames must not be negative");

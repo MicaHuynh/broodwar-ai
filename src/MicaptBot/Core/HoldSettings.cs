@@ -4,4 +4,5 @@ namespace MicaptBot.Core;
 /// <param name="Pixels">Stop a worker this close to the centre of a busy field.</param>
 /// <param name="ReleaseLeadFrames">Send it on this many frames before the miner should finish.</param>
 /// <param name="StintFrames">Frames a worker mines when nothing disturbs it.</param>
-public sealed record HoldSettings(int Pixels, int ReleaseLeadFrames, int StintFrames);
+/// <param name="SpamEveryFrames">0 stops the worker; more orders its gather again this often instead.</param>
+public sealed record HoldSettings(int Pixels, int ReleaseLeadFrames, int StintFrames, int SpamEveryFrames = 0);

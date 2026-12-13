@@ -67,6 +67,21 @@ public sealed class FieldHoldTests
     }
 
     [Fact]
+    public void Decide_OrdersTheGatherAgainOnScheduleWhenSpamming()
+    {
+        var hold = new FieldHold(holdPixels: 80, releaseLeadFrames: 13, stintFrames: 82, spamEveryFrames: 8);
+        hold.ObserveMiner(Field, 1, mining: true, frame: 100);
+        Assert.Equal(HoldDecision.Regather, hold.Decide(2, Field, "MoveToMinerals", false, 70, 150));
+        Assert.Equal(HoldDecision.Keep, hold.Decide(2, Field, "MoveToMinerals", false, 50, 157));
+        Assert.Equal(HoldDecision.Regather, hold.Decide(2, Field, "MoveToMinerals", false, 50, 158));
+        Assert.Equal(HoldDecision.Keep, hold.Decide(2, Field, "MoveToMinerals", false, 50, 165));
+        Assert.Equal(HoldDecision.Regather, hold.Decide(2, Field, "MoveToMinerals", false, 50, 166));
+        Assert.Equal(HoldDecision.Keep, hold.Decide(2, Field, "MoveToMinerals", false, 50, 168));
+        Assert.Equal(HoldDecision.Release, hold.Decide(2, Field, "MoveToMinerals", false, 50, 169));
+        Assert.Equal(HoldDecision.None, hold.Decide(2, Field, "MoveToMinerals", false, 50, 170));
+    }
+
+    [Fact]
     public void ObserveMiner_KeepsTheFirstMinerUntilItStops()
     {
         var hold = New();
