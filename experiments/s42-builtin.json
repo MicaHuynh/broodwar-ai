@@ -1,0 +1,13 @@
+{
+  // S42: replicate Rooijackers and Winands (CIG 2017) with Terran on Astral Balance at 2h, builtin (docs/decisions/0056).
+  "experiment": "S42",
+  "variant": "builtin",
+  "map": "AstralBalance-labT-2h.scx",
+  "frames": 8000,
+  "workers": 30,
+  "localSpeedMs": 0,
+  "lockMinerals": false,
+  "supply": { "atWorkers": 9, "offsetX": -3, "offsetY": 1 },
+  "runs": { "2h": 20 },
+  "enemyRace": "Terran"
+}
