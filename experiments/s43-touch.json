@@ -1,0 +1,12 @@
+{
+  // S43: S42 lock with the Supply Depot right below the Command Center, offset (0, 3) (docs/decisions/0057).
+  "experiment": "S43",
+  "variant": "touch",
+  "map": "AstralBalance-labT-2h.scx",
+  "frames": 8000,
+  "workers": 30,
+  "localSpeedMs": 0,
+  "supply": { "atWorkers": 9, "offsetX": 0, "offsetY": 3 },
+  "runs": { "2h": 10 },
+  "enemyRace": "Terran"
+}
