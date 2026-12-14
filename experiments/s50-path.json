@@ -1,0 +1,13 @@
+{
+  // S50: the CIG 2017 Terran build-up at 2h with the depot below the Command Center, path, one match (docs/decisions/0063).
+  "experiment": "S50",
+  "variant": "path",
+  "map": "AstralBalance-labT-2h.scx",
+  "frames": 8000,
+  "workers": 30,
+  "localSpeedMs": 0,
+  "mineralPathPixels": 40,
+  "supply": { "atWorkers": 9, "offsetX": 0, "offsetY": 3 },
+  "runs": { "2h": 1 },
+  "enemyRace": "Terran"
+}
