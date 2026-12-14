@@ -49,4 +49,7 @@ public sealed class DetourTracker
     }
 
     public void Finish(int workerId) => _started.Remove(workerId);
+
+    /// <returns>The frame the detour was ordered, or -1 when the worker is not on one.</returns>
+    public int StartFrame(int workerId) => _started.TryGetValue(workerId, out var start) ? start.Frame : -1;
 }

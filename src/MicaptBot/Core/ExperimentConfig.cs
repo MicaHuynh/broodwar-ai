@@ -25,7 +25,8 @@ public sealed record ExperimentConfig(
     HoldSettings? Hold = null, // stop short of a busy field, see FieldHold
     int? FirstApproachPixels = null, // bring a field's later workers in beside its first miner, see FirstApproach
     bool SwapOnRetarget = false, // keep the field the game moves a worker to and send one of its workers back, see FieldSwap
-    SupplySettings? Supply = null) // build one supply building during the build-up, see SupplyBuilder
+    SupplySettings? Supply = null, // build one supply building during the build-up, see SupplyBuilder
+    int? MineralPathPixels = null) // the CIG 2017 mineral-path trick, turning to the own field this close to it, see MineralPath
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -67,6 +68,8 @@ public sealed record ExperimentConfig(
             throw new FormatException("firstApproachPixels must be positive");
         if (config.ResendLeadFrames is < 0)
             throw new FormatException("resendLeadFrames must not be negative");
+        if (config.MineralPathPixels is <= 0)
+            throw new FormatException("mineralPathPixels must be positive");
         if (config.Supply is { AtWorkers: < 1 })
             throw new FormatException("supply.atWorkers must be positive");
 
