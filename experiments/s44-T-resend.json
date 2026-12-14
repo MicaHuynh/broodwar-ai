@@ -1,0 +1,14 @@
+{
+  // S44: 16 placed workers (T) at 2h Astral Balance, resend, frame by frame (docs/decisions/0058).
+  "experiment": "S44",
+  "variant": "T-resend",
+  "map": "AstralBalance-lab16T-2h.scx",
+  "frames": 8000,
+  "workers": 16,
+  "localSpeedMs": 0,
+  "resendLeadFrames": 13,
+  "resendLearned": true,
+  "track": true,
+  "runs": { "2h": 1 },
+  "enemyRace": "Terran"
+}

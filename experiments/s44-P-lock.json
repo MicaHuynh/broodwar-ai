@@ -1,0 +1,12 @@
+{
+  // S44: 16 placed workers (P) at 2h Astral Balance, lock, frame by frame (docs/decisions/0058).
+  "experiment": "S44",
+  "variant": "P-lock",
+  "map": "AstralBalance-lab16-2h.scx",
+  "frames": 8000,
+  "workers": 16,
+  "localSpeedMs": 0,
+  "track": true,
+  "runs": { "2h": 1 },
+  "enemyRace": "Terran"
+}
