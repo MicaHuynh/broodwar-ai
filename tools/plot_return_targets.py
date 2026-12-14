@@ -26,7 +26,7 @@ from matplotlib.patches import Rectangle  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
-OUT = ROOT / "tools" / "out" / "s51"
+OUT = ROOT / "tools" / "out" / (sys.argv[3] if len(sys.argv) > 3 else "s51")
 START, END = 2000, 8000
 TOP_SPEED = 4.95
 WORKER_HALF = 11
