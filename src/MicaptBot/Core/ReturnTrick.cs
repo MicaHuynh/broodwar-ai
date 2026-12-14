@@ -1,0 +1,77 @@
+namespace MicaptBot.Core;
+
+/// <summary>
+/// Orders for the way back to the resource depot (docs/decisions/0062). An SCV brakes to a full stop
+/// at the depot's edge before it delivers, while a probe delivers on contact still moving.
+/// </summary>
+/// <param name="Mode">
+/// "resend": order the return again once, when the worker gets this close to the depot.
+/// "center": move to the depot's center from this distance, so the worker does not brake, and order the
+/// return once it touches the depot.
+/// </param>
+/// <param name="TriggerPixels">Edge gap between the worker and the depot at which the trick starts.</param>
+/// <param name="TouchPixels">Edge gap that counts as touching, for "center".</param>
+public sealed record ReturnTrickSettings(string Mode, int TriggerPixels, int TouchPixels = 1);
+
+/// <summary>What the worker on the way back should be told this frame.</summary>
+public enum ReturnAction { None, ReturnCargo, MoveToCenter }
+
+/// <summary>Remembers which carrying workers got the trick on this trip.</summary>
+public sealed class ReturnTrick
+{
+    // Worker collision boxes reach this far from the center on every side (SCV, probe and drone).
+    public const int WorkerHalfSize = 11;
+
+    // A worker sent to the center gets the return order by then even if it never touched the depot.
+    private const int TimeoutFrames = 40;
+
+    private readonly ReturnTrickSettings _settings;
+    private readonly Dictionary<int, int> _started = new(); // worker id to the frame the trick began
+    private readonly HashSet<int> _done = new();
+
+    public ReturnTrick(ReturnTrickSettings settings) => _settings = settings;
+
+    /// <summary>Edge gap in pixels between a worker centered at (x, y) and the depot's box.</summary>
+    public static int Gap(PixelBox depot, int x, int y)
+    {
+        var gx = Math.Max(depot.Left - (x + WorkerHalfSize), (x - WorkerHalfSize) - depot.Right);
+        var gy = Math.Max(depot.Top - (y + WorkerHalfSize), (y - WorkerHalfSize) - depot.Bottom);
+        return Math.Max(Math.Max(gx, gy), 0);
+    }
+
+    /// <summary>Forgets the worker once it no longer carries minerals, ready for the next trip.</summary>
+    public void Delivered(int workerId)
+    {
+        _started.Remove(workerId);
+        _done.Remove(workerId);
+    }
+
+    /// <returns>The order to give, or None. The caller reports back with <see cref="Ordered"/>.</returns>
+    public ReturnAction Decide(int workerId, bool carrying, string order, int gap, int frame)
+    {
+        if (!carrying || _done.Contains(workerId)) return ReturnAction.None;
+
+        if (_started.TryGetValue(workerId, out var start))
+            return gap <= _settings.TouchPixels || frame - start >= TimeoutFrames ? ReturnAction.ReturnCargo : ReturnAction.None;
+
+        if (order != "ReturnMinerals" || gap > _settings.TriggerPixels) return ReturnAction.None;
+
+        return _settings.Mode == "center" ? ReturnAction.MoveToCenter : ReturnAction.ReturnCargo;
+    }
+
+    /// <summary>Records an order the game accepted.</summary>
+    public void Ordered(int workerId, ReturnAction action, int frame)
+    {
+        if (action == ReturnAction.MoveToCenter)
+        {
+            _started[workerId] = frame;
+            return;
+        }
+
+        _started.Remove(workerId);
+        _done.Add(workerId);
+    }
+
+    /// <summary>True while a worker sent to the center still waits for its return order.</summary>
+    public bool Owns(int workerId) => _started.ContainsKey(workerId);
+}

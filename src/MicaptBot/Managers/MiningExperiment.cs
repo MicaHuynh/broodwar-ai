@@ -55,6 +55,7 @@ public sealed class MiningExperiment : IExperiment
     private readonly SupplyBuilder? _supply;
     private readonly DetourSettings? _detour; // the config's detour, with the mineral-path fields added
     private readonly HashSet<int> _pathRanks = new(); // fields that use the mineral-path trick
+    private readonly ReturnTrick? _returnTrick;
     private readonly List<Unit> _completed = new();
 
     public MiningExperiment(Game game, RunLog log, ExperimentConfig config)
@@ -77,6 +78,7 @@ public sealed class MiningExperiment : IExperiment
         if (config.FirstApproachPixels is { } pixels) _approach = new FirstApproach(pixels);
         if (config.Supply is { } supply) _supply = new SupplyBuilder(game, supply, _base.Start);
         _detour = WithMineralPath(config.Detour);
+        if (config.ReturnTrick is { } returnTrick) _returnTrick = new ReturnTrick(returnTrick);
         foreach (var mineral in _base.Base.Minerals) _minerals[mineral.Unit.GetID()] = mineral.Unit;
         foreach (var patch in _base.Patches) _patchById[patch.Patch.Id] = patch;
         WritePatches(game);
@@ -169,6 +171,7 @@ public sealed class MiningExperiment : IExperiment
         _lastTarget[id] = snapshot.TargetId;
         if (_config.SwapOnRetarget && lastTarget == patch.Patch.Id && Swap(patch, snapshot, frame, gathered))
             patch = _assigned[id];
+        if (Return(worker, snapshot, frame, gathered)) return;
         if (Approach(worker, patch, snapshot, frame, gathered)) return;
         if (Hold(worker, patch, snapshot, frame, gathered)) return;
         if (Resend(worker, patch, snapshot, frame, gathered)) return;
@@ -197,6 +200,35 @@ public sealed class MiningExperiment : IExperiment
         if (!MineralLock.NeedsGather(snapshot, patch.Patch.Id, worker.IsIdle())) return;
         if (_lastCommandFrame.TryGetValue(id, out var last) && frame - last < CommandCooldownFrames) return;
         if (worker.Gather(_minerals[patch.Patch.Id])) Commanded(frame, snapshot, gathered);
+    }
+
+    /// <returns>True while the return trick owns the worker, so no other order is given.</returns>
+    private bool Return(Unit worker, WorkerSnapshot snapshot, int frame, int gathered)
+    {
+        if (_returnTrick == null) return false;
+
+        var id = snapshot.WorkerId;
+        if (!snapshot.Carrying)
+        {
+            _returnTrick.Delivered(id);
+            return false;
+        }
+
+        var gap = ReturnTrick.Gap(_base.Depot, snapshot.X, snapshot.Y);
+        var action = _returnTrick.Decide(id, snapshot.Carrying, snapshot.Order, gap, frame);
+        var accepted = action switch
+        {
+            ReturnAction.ReturnCargo => worker.ReturnCargo(),
+            ReturnAction.MoveToCenter => worker.Move(new Position(_base.Depot.CenterX, _base.Depot.CenterY)),
+            _ => false,
+        };
+        if (accepted)
+        {
+            _returnTrick.Ordered(id, action, frame);
+            Commanded(frame, snapshot, gathered);
+        }
+
+        return _returnTrick.Owns(id) || accepted;
     }
 
     // A worker the game moved counts only when it was at its own field: the game moves it on arrival.
