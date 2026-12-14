@@ -1,0 +1,13 @@
+{
+  // S47: 16 placed SCVs at 2h Astral Balance, lock and the mineral-path trick, frame by frame, to split trips into legs (docs/decisions/0061).
+  "experiment": "S47",
+  "variant": "T-path",
+  "map": "AstralBalance-lab16T-2h.scx",
+  "frames": 8000,
+  "workers": 16,
+  "localSpeedMs": 0,
+  "mineralPathPixels": 40,
+  "track": true,
+  "runs": { "2h": 1 },
+  "enemyRace": "Terran"
+}
