@@ -6,6 +6,8 @@ namespace MicaptBot.Core;
 /// </summary>
 /// <param name="Mode">
 /// "resend": order the return again once, when the worker gets this close to the depot.
+/// "queue": order the return again once with a gather on the own field queued after it (shift), so the
+/// worker has an order waiting while it heads for the depot (docs/decisions/0065).
 /// "center": move to the depot's center from this distance, so the worker does not brake, and order the
 /// return once it touches the depot.
 /// </param>
@@ -14,7 +16,7 @@ namespace MicaptBot.Core;
 public sealed record ReturnTrickSettings(string Mode, int TriggerPixels, int TouchPixels = 1);
 
 /// <summary>What the worker on the way back should be told this frame.</summary>
-public enum ReturnAction { None, ReturnCargo, MoveToCenter }
+public enum ReturnAction { None, ReturnCargo, MoveToCenter, ReturnAndQueueGather }
 
 /// <summary>Remembers which carrying workers got the trick on this trip.</summary>
 public sealed class ReturnTrick
@@ -56,7 +58,12 @@ public sealed class ReturnTrick
 
         if (order != "ReturnMinerals" || gap > _settings.TriggerPixels) return ReturnAction.None;
 
-        return _settings.Mode == "center" ? ReturnAction.MoveToCenter : ReturnAction.ReturnCargo;
+        return _settings.Mode switch
+        {
+            "center" => ReturnAction.MoveToCenter,
+            "queue" => ReturnAction.ReturnAndQueueGather,
+            _ => ReturnAction.ReturnCargo,
+        };
     }
 
     /// <summary>Records an order the game accepted.</summary>

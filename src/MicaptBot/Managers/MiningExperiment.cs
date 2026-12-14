@@ -171,7 +171,7 @@ public sealed class MiningExperiment : IExperiment
         _lastTarget[id] = snapshot.TargetId;
         if (_config.SwapOnRetarget && lastTarget == patch.Patch.Id && Swap(patch, snapshot, frame, gathered))
             patch = _assigned[id];
-        if (Return(worker, snapshot, frame, gathered)) return;
+        if (Return(worker, patch, snapshot, frame, gathered)) return;
         if (Approach(worker, patch, snapshot, frame, gathered)) return;
         if (Hold(worker, patch, snapshot, frame, gathered)) return;
         if (Resend(worker, patch, snapshot, frame, gathered)) return;
@@ -203,7 +203,7 @@ public sealed class MiningExperiment : IExperiment
     }
 
     /// <returns>True while the return trick owns the worker, so no other order is given.</returns>
-    private bool Return(Unit worker, WorkerSnapshot snapshot, int frame, int gathered)
+    private bool Return(Unit worker, PatchMetrics home, WorkerSnapshot snapshot, int frame, int gathered)
     {
         if (_returnTrick == null) return false;
 
@@ -220,6 +220,7 @@ public sealed class MiningExperiment : IExperiment
         {
             ReturnAction.ReturnCargo => worker.ReturnCargo(),
             ReturnAction.MoveToCenter => worker.Move(new Position(_base.Depot.CenterX, _base.Depot.CenterY)),
+            ReturnAction.ReturnAndQueueGather => worker.ReturnCargo() && worker.Gather(_minerals[home.Patch.Id], true),
             _ => false,
         };
         if (accepted)

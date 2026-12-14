@@ -48,4 +48,13 @@ public class ReturnTrickTests
         trick.Ordered(1, ReturnAction.MoveToCenter, 0);
         Assert.Equal(ReturnAction.ReturnCargo, trick.Decide(1, true, "Move", 10, 40));
     }
+
+    [Fact]
+    public void Queue_ReturnsWithAQueuedGatherOnce()
+    {
+        var trick = new ReturnTrick(new ReturnTrickSettings("queue", 300));
+        Assert.Equal(ReturnAction.ReturnAndQueueGather, trick.Decide(1, true, "ReturnMinerals", 120, 0));
+        trick.Ordered(1, ReturnAction.ReturnAndQueueGather, 0);
+        Assert.Equal(ReturnAction.None, trick.Decide(1, true, "ReturnMinerals", 60, 1));
+    }
 }

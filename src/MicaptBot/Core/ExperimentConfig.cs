@@ -69,8 +69,8 @@ public sealed record ExperimentConfig(
             throw new FormatException("firstApproachPixels must be positive");
         if (config.ResendLeadFrames is < 0)
             throw new FormatException("resendLeadFrames must not be negative");
-        if (config.ReturnTrick is { } rt && (rt.Mode is not ("resend" or "center") || rt.TriggerPixels <= 0))
-            throw new FormatException("returnTrick needs mode resend or center and a positive triggerPixels");
+        if (config.ReturnTrick is { } rt && (rt.Mode is not ("resend" or "center" or "queue") || rt.TriggerPixels <= 0))
+            throw new FormatException("returnTrick needs mode resend, center or queue and a positive triggerPixels");
         if (config.MineralPathPixels is <= 0)
             throw new FormatException("mineralPathPixels must be positive");
         if (config.Supply is { AtWorkers: < 1 })
