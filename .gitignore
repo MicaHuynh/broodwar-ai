@@ -492,3 +492,6 @@ StarCraft.exe
 data/raw/
 tools/out/
 .venv/
+
+# Papers and other documents kept only on this machine (copyrighted)
+Documents/
