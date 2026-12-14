@@ -1,0 +1,13 @@
+{
+  // S42 trial: Terran build-up on Astral Balance at 2h as in Rooijackers and Winands (CIG 2017), field lock, one Supply Depot
+  // left of the Command Center's bottom row when the ninth SCV is out. Checks orders and placement only.
+  "experiment": "S42",
+  "variant": "try-2h",
+  "map": "AstralBalance-labT-2h.scx",
+  "frames": 8000,
+  "workers": 30,
+  "localSpeedMs": 0,
+  "supply": { "atWorkers": 9, "offsetX": -3, "offsetY": 1 },
+  "runs": { "2h": 1 },
+  "enemyRace": "Terran"
+}
