@@ -1,0 +1,13 @@
+{
+  // S53: 16 placed SCVs at 2h Astral Balance, lock; on the way back the return is ordered again with a move queued after it, frame by frame (docs/decisions/0067).
+  "experiment": "S53",
+  "variant": "T-qmove",
+  "map": "AstralBalance-lab16T-2h.scx",
+  "frames": 8000,
+  "workers": 16,
+  "localSpeedMs": 0,
+  "returnTrick": { "mode": "queue", "triggerPixels": 300, "queued": "move" },
+  "track": true,
+  "runs": { "2h": 1 },
+  "enemyRace": "Terran"
+}

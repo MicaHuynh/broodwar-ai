@@ -220,7 +220,7 @@ public sealed class MiningExperiment : IExperiment
         {
             ReturnAction.ReturnCargo => worker.ReturnCargo(),
             ReturnAction.MoveToCenter => worker.Move(new Position(_base.Depot.CenterX, _base.Depot.CenterY)),
-            ReturnAction.ReturnAndQueueGather => worker.ReturnCargo() && worker.Gather(_minerals[home.Patch.Id], true),
+            ReturnAction.ReturnAndQueueGather => worker.ReturnCargo() && QueueAfterReturn(worker, home),
             _ => false,
         };
         if (accepted)
@@ -231,6 +231,13 @@ public sealed class MiningExperiment : IExperiment
 
         return _returnTrick.Owns(id) || accepted;
     }
+
+    private bool QueueAfterReturn(Unit worker, PatchMetrics home) => _returnTrick!.Queued switch
+    {
+        "stop" => worker.Stop(true),
+        "move" => worker.Move(new Position(home.Patch.Box.CenterX, home.Patch.Box.CenterY), true),
+        _ => worker.Gather(_minerals[home.Patch.Id], true),
+    };
 
     // A worker the game moved counts only when it was at its own field: the game moves it on arrival.
     // A mining worker stands about 45 pixels from the field's center.

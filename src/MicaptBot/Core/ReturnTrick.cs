@@ -13,7 +13,9 @@ namespace MicaptBot.Core;
 /// </param>
 /// <param name="TriggerPixels">Edge gap between the worker and the depot at which the trick starts.</param>
 /// <param name="TouchPixels">Edge gap that counts as touching, for "center".</param>
-public sealed record ReturnTrickSettings(string Mode, int TriggerPixels, int TouchPixels = 1);
+/// <param name="Queued">For "queue": the order queued after the return, gather, stop or move (to the own field).
+/// Only orders whose orders.dat flag 7 is clear (stop, move) let the worker skip braking (docs/decisions/0067).</param>
+public sealed record ReturnTrickSettings(string Mode, int TriggerPixels, int TouchPixels = 1, string Queued = "gather");
 
 /// <summary>What the worker on the way back should be told this frame.</summary>
 public enum ReturnAction { None, ReturnCargo, MoveToCenter, ReturnAndQueueGather }
@@ -32,6 +34,9 @@ public sealed class ReturnTrick
     private readonly HashSet<int> _done = new();
 
     public ReturnTrick(ReturnTrickSettings settings) => _settings = settings;
+
+    /// <summary>The order queued after the return in the "queue" mode.</summary>
+    public string Queued => _settings.Queued;
 
     /// <summary>Edge gap in pixels between a worker centered at (x, y) and the depot's box.</summary>
     public static int Gap(PixelBox depot, int x, int y)
