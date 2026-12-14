@@ -1,0 +1,13 @@
+{
+  // S48: 16 placed SCVs at 2h Astral Balance, lock and the return trick "center" from 60 pixels off the depot, frame by frame (docs/decisions/0062).
+  "experiment": "S48",
+  "variant": "T-center",
+  "map": "AstralBalance-lab16T-2h.scx",
+  "frames": 8000,
+  "workers": 16,
+  "localSpeedMs": 0,
+  "returnTrick": { "mode": "center", "triggerPixels": 60 },
+  "track": true,
+  "runs": { "2h": 1 },
+  "enemyRace": "Terran"
+}
