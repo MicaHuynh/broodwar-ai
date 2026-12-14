@@ -4,13 +4,15 @@ Use Map Settings only. The human player starts with a Nexus, four probes, 50 min
 three Pylons; the computer player owns only a Supply Depot in the opposite corner and runs no
 AI script. Terrain and resources are those of the source map.
 
-    uv run --project tools python tools/lab_map/make_lab_map.py <source.scx> <output folder> [--probes 36] [--minerals 20000]
+    uv run --project tools python tools/lab_map/make_lab_map.py <source.scx> <output folder> [--probes 36] [--minerals 20000] [--terran]
 
 With more than four probes they stand in a block behind the Nexus and there are no Pylons:
 placed units need no supply, and the bot trains nothing. The files are named -lab36- and so on.
 With --minerals every mineral field holds that amount instead, for long runs that must not
 empty a field; the files are then named -lab36r- and so on. StarCraft rejects a map whose
 file name is longer than 31 characters ("selected scenario is not valid"), so tags stay short.
+With --terran the human player is Terran: a Command Center and SCVs instead, and no extra supply,
+so the bot has to build its own Supply Depot. The files are then named -labT- and so on.
 
 The generated maps are game data: keep them out of the repository.
 """
@@ -25,6 +27,7 @@ import mpq
 UNIT_FORMAT = "<IHHHHHHBBBBIHHII"
 UNIT_SIZE = struct.calcsize(UNIT_FORMAT)
 NEXUS, PROBE, PYLON, SUPPLY_DEPOT, START_LOCATION = 154, 64, 156, 109, 214
+COMMAND_CENTER, SCV = 106, 7
 MINERALS = (176, 177, 178)
 
 OWNER_INACTIVE, OWNER_COMPUTER, OWNER_HUMAN = 0, 5, 6
@@ -111,7 +114,7 @@ def pylon_positions(home, units):
         yield round(x / TILE) * TILE, round(y / TILE) * TILE
 
 
-def build_units(source_units, home, probes, minerals=None):
+def build_units(source_units, home, probes, minerals=None, terran=False):
     others = [p for p in start_positions(source_units) if p != home]
     opposite = max(others, key=lambda p: math.dist(p, home))
     owners = {home: 0, opposite: 1}
@@ -126,9 +129,10 @@ def build_units(source_units, home, probes, minerals=None):
             unit[11] = minerals
 
     serial = max(u[0] for u in units) + 1
-    added = [(NEXUS, 0, home)]
-    added += [(PROBE, 0, p) for p in probe_positions(home, source_units, probes)]
-    if probes <= len(PROBE_OFFSETS):
+    depot, worker = (COMMAND_CENTER, SCV) if terran else (NEXUS, PROBE)
+    added = [(depot, 0, home)]
+    added += [(worker, 0, p) for p in probe_positions(home, source_units, probes)]
+    if probes <= len(PROBE_OFFSETS) and not terran:
         added += [(PYLON, 0, p) for p in pylon_positions(home, source_units)]
     # BWAPI ignores a player without units, and BWAPI.NET crashes when there is no enemy at all.
     added.append((SUPPLY_DEPOT, 1, opposite))
@@ -149,7 +153,7 @@ def starting_minerals_trigger():
     return bytes(conditions + actions + execution)
 
 
-def lab_scenario(chk, home, probes, minerals=None):
+def lab_scenario(chk, home, probes, minerals=None, terran=False):
     sections = read_sections(chk)
     bodies = dict(sections)
     units = read_units(bodies[b"UNIT"])
@@ -157,13 +161,13 @@ def lab_scenario(chk, home, probes, minerals=None):
     owners = bytearray(bodies[b"OWNR"])
     owners[:8] = [OWNER_HUMAN, OWNER_COMPUTER] + [OWNER_INACTIVE] * 6
     sides = bytearray(bodies[b"SIDE"])
-    sides[:4] = [RACE_PROTOSS, RACE_TERRAN, RACE_INACTIVE, RACE_INACTIVE]
+    sides[:4] = [RACE_TERRAN if terran else RACE_PROTOSS, RACE_TERRAN, RACE_INACTIVE, RACE_INACTIVE]
     forces = bytearray(bodies[b"FORC"])
     forces[:8] = [0, 1, 0, 0, 0, 0, 0, 0]
     forces[16:20] = [0, 0, 0, 0]  # no random start locations, no alliances
 
     replaced = {
-        b"UNIT": build_units(units, home, probes, minerals),
+        b"UNIT": build_units(units, home, probes, minerals, terran),
         b"OWNR": bytes(owners),
         b"SIDE": bytes(sides),
         b"FORC": bytes(forces),
@@ -174,7 +178,7 @@ def lab_scenario(chk, home, probes, minerals=None):
     return write_sections([(name, replaced.get(name, body)) for name, body in sections])
 
 
-def main(source, folder, probes, minerals=None):
+def main(source, folder, probes, minerals=None, terran=False):
     chk = mpq.read_file(Path(source).read_bytes(), mpq.SCENARIO)
     bodies = dict(read_sections(chk))
     width, height = struct.unpack("<HH", bodies[b"DIM "])
@@ -185,12 +189,14 @@ def main(source, folder, probes, minerals=None):
     for home in start_positions(read_units(bodies[b"UNIT"])):
         clock = clock_of(home, (width * TILE, height * TILE))
         tag = "lab" if probes == len(PROBE_OFFSETS) else f"lab{probes}"
+        if terran:
+            tag += "T"
         if minerals is not None:
             tag += "r"
         target = folder / f"{base_name}-{tag}-{clock}.scx"
         if len(target.name) > MAX_NAME:
             raise SystemExit(f"{target.name} is longer than {MAX_NAME} characters")
-        archive = mpq.write_archive(mpq.SCENARIO, lab_scenario(chk, home, probes, minerals))
+        archive = mpq.write_archive(mpq.SCENARIO, lab_scenario(chk, home, probes, minerals, terran))
         target.write_bytes(archive)
         print(f"wrote {target.name}: start {home}")
 
@@ -201,7 +207,8 @@ if __name__ == "__main__":
     parser.add_argument("folder")
     parser.add_argument("--probes", type=int, default=len(PROBE_OFFSETS))
     parser.add_argument("--minerals", type=int, help="minerals in every field, at most 65535")
+    parser.add_argument("--terran", action="store_true", help="Command Center and SCVs, no extra supply")
     args = parser.parse_args()
     if args.minerals is not None and not 0 < args.minerals <= MAX_MINERALS:
         parser.error(f"--minerals must be between 1 and {MAX_MINERALS}")
-    main(args.source, args.folder, args.probes, args.minerals)
+    main(args.source, args.folder, args.probes, args.minerals, args.terran)
