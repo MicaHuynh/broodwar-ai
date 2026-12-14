@@ -1,0 +1,14 @@
+{
+  // S46 trial: the CIG 2017 Terran build-up at 2h with the mineral-path trick, frame by frame. Checks the waypoints and orders only.
+  "experiment": "S46",
+  "variant": "try",
+  "map": "AstralBalance-labT-2h.scx",
+  "frames": 8000,
+  "workers": 30,
+  "localSpeedMs": 0,
+  "mineralPathPixels": 40,
+  "supply": { "atWorkers": 9, "offsetX": 0, "offsetY": 3 },
+  "track": true,
+  "runs": { "2h": 1 },
+  "enemyRace": "Terran"
+}
