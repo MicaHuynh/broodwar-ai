@@ -21,5 +21,7 @@ public static class UnitSnapshots
     }
 
     public static WorkerMotion Motion(Unit worker) =>
-        new(worker.GetVelocityX(), worker.GetVelocityY(), worker.GetAngle(), worker.GetOrderTimer());
+        new(worker.GetVelocityX(), worker.GetVelocityY(), worker.GetAngle(), worker.GetOrderTimer(),
+            worker.GetTargetPosition().X, worker.GetTargetPosition().Y,
+            worker.GetOrderTargetPosition().X, worker.GetOrderTargetPosition().Y);
 }
