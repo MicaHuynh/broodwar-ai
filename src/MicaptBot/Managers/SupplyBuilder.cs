@@ -34,8 +34,8 @@ public sealed class SupplyBuilder
 
     public int Cost => SupplyCost;
 
-    /// <summary>True until the building is placed: its price is spoken for.</summary>
-    public bool Pending => !_placed;
+    /// <summary>True from the builder's pick until the building is placed: its price is spoken for.</summary>
+    public bool Pending => _builderId >= 0 && !_placed;
 
     /// <summary>True while the worker belongs to the build, not to mining.</summary>
     public bool Holds(int workerId) => workerId == _builderId && !_released;
