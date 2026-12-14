@@ -1,0 +1,15 @@
+{
+  // S45 pick: 16 placed SCVs at 2h Astral Balance, resend, detour on the stalling ranks 4 and 7 via { "4": 5, "7": 3 }, frame by frame (docs/decisions/0059).
+  "experiment": "S45",
+  "variant": "via-a",
+  "map": "AstralBalance-lab16T-2h.scx",
+  "frames": 8000,
+  "workers": 16,
+  "localSpeedMs": 0,
+  "resendLeadFrames": 13,
+  "resendLearned": true,
+  "detour": { "viaByRank": { "4": 5, "7": 3 }, "resumeFrames": 4 },
+  "track": true,
+  "runs": { "2h": 1 },
+  "enemyRace": "Terran"
+}
