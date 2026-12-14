@@ -57,4 +57,24 @@ public class ReturnTrickTests
         trick.Ordered(1, ReturnAction.ReturnAndQueueGather, 0);
         Assert.Equal(ReturnAction.None, trick.Decide(1, true, "ReturnMinerals", 60, 1));
     }
+
+    [Fact]
+    public void QueueSplit_QueuesOneFrameAfterTheReturn()
+    {
+        var trick = new ReturnTrick(new ReturnTrickSettings("queuesplit", 300, Queued: "stop"));
+        Assert.Equal(ReturnAction.ReturnCargo, trick.Decide(1, true, "ReturnMinerals", 120, 0));
+        trick.Ordered(1, ReturnAction.ReturnCargo, 0);
+        Assert.Equal(ReturnAction.QueueOnly, trick.Decide(1, true, "ReturnMinerals", 115, 1));
+        trick.Ordered(1, ReturnAction.QueueOnly, 1);
+        Assert.Equal(ReturnAction.None, trick.Decide(1, true, "ReturnMinerals", 110, 2));
+    }
+
+    [Fact]
+    public void QueueOnly_QueuesWithoutAReturn()
+    {
+        var trick = new ReturnTrick(new ReturnTrickSettings("queueonly", 300, Queued: "stop"));
+        Assert.Equal(ReturnAction.QueueOnly, trick.Decide(1, true, "ReturnMinerals", 120, 0));
+        trick.Ordered(1, ReturnAction.QueueOnly, 0);
+        Assert.Equal(ReturnAction.None, trick.Decide(1, true, "ReturnMinerals", 110, 1));
+    }
 }

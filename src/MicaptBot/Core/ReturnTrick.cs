@@ -8,6 +8,8 @@ namespace MicaptBot.Core;
 /// "resend": order the return again once, when the worker gets this close to the depot.
 /// "queue": order the return again once with a gather on the own field queued after it (shift), so the
 /// worker has an order waiting while it heads for the depot (docs/decisions/0065).
+/// "queueonly": only queue that order (no new return order). "queuesplit": order the return again, and
+/// queue the order one frame later (docs/decisions/0068).
 /// "center": move to the depot's center from this distance, so the worker does not brake, and order the
 /// return once it touches the depot.
 /// </param>
@@ -18,7 +20,7 @@ namespace MicaptBot.Core;
 public sealed record ReturnTrickSettings(string Mode, int TriggerPixels, int TouchPixels = 1, string Queued = "gather");
 
 /// <summary>What the worker on the way back should be told this frame.</summary>
-public enum ReturnAction { None, ReturnCargo, MoveToCenter, ReturnAndQueueGather }
+public enum ReturnAction { None, ReturnCargo, MoveToCenter, ReturnAndQueueGather, QueueOnly }
 
 /// <summary>Remembers which carrying workers got the trick on this trip.</summary>
 public sealed class ReturnTrick
@@ -32,6 +34,7 @@ public sealed class ReturnTrick
     private readonly ReturnTrickSettings _settings;
     private readonly Dictionary<int, int> _started = new(); // worker id to the frame the trick began
     private readonly HashSet<int> _done = new();
+    private readonly HashSet<int> _queueNext = new(); // "queuesplit": the return was ordered, the queued order is due
 
     public ReturnTrick(ReturnTrickSettings settings) => _settings = settings;
 
@@ -51,12 +54,14 @@ public sealed class ReturnTrick
     {
         _started.Remove(workerId);
         _done.Remove(workerId);
+        _queueNext.Remove(workerId);
     }
 
     /// <returns>The order to give, or None. The caller reports back with <see cref="Ordered"/>.</returns>
     public ReturnAction Decide(int workerId, bool carrying, string order, int gap, int frame)
     {
         if (!carrying || _done.Contains(workerId)) return ReturnAction.None;
+        if (_queueNext.Contains(workerId)) return ReturnAction.QueueOnly;
 
         if (_started.TryGetValue(workerId, out var start))
             return gap <= _settings.TouchPixels || frame - start >= TimeoutFrames ? ReturnAction.ReturnCargo : ReturnAction.None;
@@ -67,6 +72,7 @@ public sealed class ReturnTrick
         {
             "center" => ReturnAction.MoveToCenter,
             "queue" => ReturnAction.ReturnAndQueueGather,
+            "queueonly" => ReturnAction.QueueOnly,
             _ => ReturnAction.ReturnCargo,
         };
     }
@@ -80,6 +86,13 @@ public sealed class ReturnTrick
             return;
         }
 
+        if (action == ReturnAction.ReturnCargo && _settings.Mode == "queuesplit")
+        {
+            _queueNext.Add(workerId);
+            return;
+        }
+
+        _queueNext.Remove(workerId);
         _started.Remove(workerId);
         _done.Add(workerId);
     }

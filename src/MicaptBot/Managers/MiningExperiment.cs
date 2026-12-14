@@ -221,6 +221,7 @@ public sealed class MiningExperiment : IExperiment
             ReturnAction.ReturnCargo => worker.ReturnCargo(),
             ReturnAction.MoveToCenter => worker.Move(new Position(_base.Depot.CenterX, _base.Depot.CenterY)),
             ReturnAction.ReturnAndQueueGather => worker.ReturnCargo() && QueueAfterReturn(worker, home),
+            ReturnAction.QueueOnly => QueueAfterReturn(worker, home),
             _ => false,
         };
         if (accepted)
