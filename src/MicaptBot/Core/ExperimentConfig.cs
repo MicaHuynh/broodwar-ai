@@ -24,7 +24,8 @@ public sealed record ExperimentConfig(
     bool PatchOrderOnly = false, // workers go only to the fields in patchOrder
     HoldSettings? Hold = null, // stop short of a busy field, see FieldHold
     int? FirstApproachPixels = null, // bring a field's later workers in beside its first miner, see FirstApproach
-    bool SwapOnRetarget = false) // keep the field the game moves a worker to and send one of its workers back, see FieldSwap
+    bool SwapOnRetarget = false, // keep the field the game moves a worker to and send one of its workers back, see FieldSwap
+    SupplySettings? Supply = null) // build one supply building during the build-up, see SupplyBuilder
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -66,6 +67,8 @@ public sealed record ExperimentConfig(
             throw new FormatException("firstApproachPixels must be positive");
         if (config.ResendLeadFrames is < 0)
             throw new FormatException("resendLeadFrames must not be negative");
+        if (config.Supply is { AtWorkers: < 1 })
+            throw new FormatException("supply.atWorkers must be positive");
 
         return config;
     }

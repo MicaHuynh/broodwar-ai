@@ -52,6 +52,8 @@ public sealed class MiningExperiment : IExperiment
     private readonly Dictionary<int, bool> _carrying = new(); // last seen cargo of each worker
     private readonly Dictionary<int, int> _lastTarget = new(); // last frame's target of each worker
     private readonly Dictionary<int, PatchMetrics> _patchById = new();
+    private readonly SupplyBuilder? _supply;
+    private readonly List<Unit> _completed = new();
 
     public MiningExperiment(Game game, RunLog log, ExperimentConfig config)
     {
@@ -71,6 +73,7 @@ public sealed class MiningExperiment : IExperiment
         if (config.Hold is { } hold) _hold = new FieldHold(hold.Pixels, hold.ReleaseLeadFrames, hold.StintFrames, hold.SpamEveryFrames, hold.ByTimer,
             hold.QuickChangeFrames, hold.MinWaitFrames, hold.ByBeat, hold.OnlySwitched);
         if (config.FirstApproachPixels is { } pixels) _approach = new FirstApproach(pixels);
+        if (config.Supply is { } supply) _supply = new SupplyBuilder(game, supply, _base.Start);
         foreach (var mineral in _base.Base.Minerals) _minerals[mineral.Unit.GetID()] = mineral.Unit;
         foreach (var patch in _base.Patches) _patchById[patch.Patch.Id] = patch;
         WritePatches(game);
@@ -84,14 +87,19 @@ public sealed class MiningExperiment : IExperiment
         var frame = game.GetFrameCount();
         var gathered = self.GatheredMinerals();
         var workerCount = 0;
+        _completed.Clear();
 
         foreach (var unit in self.GetUnits())
         {
             if (!unit.GetUnitType().IsWorker()) continue;
 
             workerCount++;
-            if (unit.IsCompleted()) Handle(unit, frame, gathered);
+            if (unit.IsCompleted()) _completed.Add(unit);
         }
+
+        if (_supply != null) StepSupply(game, frame, gathered);
+        foreach (var unit in _completed)
+            if (_supply == null || !_supply.Holds(unit.GetID())) Handle(unit, frame, gathered);
 
         if (workerCount < _config.Workers) Train(self, frame);
         Track(frame, gathered);
@@ -376,9 +384,22 @@ public sealed class MiningExperiment : IExperiment
         return null;
     }
 
+    private void StepSupply(Game game, int frame, int gathered)
+    {
+        var step = _supply!.Step(game, frame, _completed, out var builder);
+        if (step == null || builder == null) return;
+
+        // The builder leaves mining: its trip in progress must not be counted.
+        if (step == "supply_pick") Forget(builder.GetID());
+        if (step == "supply_command") _commands++;
+        _log.AddEvent(_events.Format(frame, step, UnitSnapshots.Of(builder), gathered));
+    }
+
     private void Train(Player self, int frame)
     {
-        if (self.Minerals() < WorkerCost || frame - _lastTrainFrame < CommandCooldownFrames) return;
+        var pending = _supply is { Pending: true };
+        if (!SupplyPlan.CanTrain(self.Minerals(), WorkerCost, pending, _supply?.Cost ?? 0)
+            || frame - _lastTrainFrame < CommandCooldownFrames) return;
 
         var depotType = self.GetRace().GetResourceDepot();
         foreach (var unit in self.GetUnits())
