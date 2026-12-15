@@ -1,0 +1,13 @@
+{
+  // S58: the CIG 2017 Terran build-up at 2h, the paper's cooperative pathfinding and queue, one of 20 matches (docs/decisions/0072).
+  "experiment": "S58",
+  "variant": "coop",
+  "map": "AstralBalance-labT-2h.scx",
+  "frames": 8000,
+  "workers": 30,
+  "localSpeedMs": 0,
+  "coopQueue": {"waypoints": "code", "travelTimes": "s58-travel-code.csv"},
+  "supply": { "atWorkers": 9, "offsetX": 0, "offsetY": 3 },
+  "runs": { "2h": 1 },
+  "enemyRace": "Terran"
+}

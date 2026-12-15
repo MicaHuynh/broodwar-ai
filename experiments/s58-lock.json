@@ -1,0 +1,12 @@
+{
+  // S58: the CIG 2017 Terran build-up at 2h, lock only, one of 20 matches (docs/decisions/0072).
+  "experiment": "S58",
+  "variant": "lock",
+  "map": "AstralBalance-labT-2h.scx",
+  "frames": 8000,
+  "workers": 30,
+  "localSpeedMs": 0,
+  "supply": { "atWorkers": 9, "offsetX": 0, "offsetY": 3 },
+  "runs": { "2h": 1 },
+  "enemyRace": "Terran"
+}

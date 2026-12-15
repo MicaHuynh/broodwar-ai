@@ -1,0 +1,14 @@
+{
+  // S58: the CIG 2017 Terran build-up at 2h, the paper's algorithm with our S56 return distances, one of 20 matches (docs/decisions/0072).
+  "experiment": "S58",
+  "variant": "coop-return",
+  "map": "AstralBalance-labT-2h.scx",
+  "frames": 8000,
+  "workers": 30,
+  "localSpeedMs": 0,
+  "coopQueue": {"waypoints": "code", "travelTimes": "s58-travel-code.csv"},
+  "returnTrick": {"mode": "resend", "triggerPixels": 45, "triggerByRank": {"1": 50, "2": 62, "3": 56, "4": 76, "5": 62, "6": 44, "7": 76, "8": 50}},
+  "supply": { "atWorkers": 9, "offsetX": 0, "offsetY": 3 },
+  "runs": { "2h": 1 },
+  "enemyRace": "Terran"
+}
