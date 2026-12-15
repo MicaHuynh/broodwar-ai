@@ -1,5 +1,10 @@
 namespace MicaptBot.Core;
 
+/// <summary>The waypoint of one field's workers (docs/decisions/0071).</summary>
+/// <param name="Via">Distance rank of the field to gather first.</param>
+/// <param name="Pixels">Turn to the own field once it is closer than this.</param>
+public sealed record PathStep(int Via, int Pixels);
+
 /// <summary>
 /// The mineral-path trick of Rooijackers and Winands (CIG 2017, Algorithms 5 and 6): a worker heading
 /// for its field first gathers a neighbouring field further from the depot, so it does not slow down

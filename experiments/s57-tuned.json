@@ -1,0 +1,14 @@
+{
+  // S57: the CIG 2017 Terran build-up at 2h with the depot below the Command Center, waypoints and return distances swept in OpenBW (docs/decisions/0071).
+  "experiment": "S57",
+  "variant": "tuned",
+  "map": "AstralBalance-labT-2h.scx",
+  "frames": 8000,
+  "workers": 30,
+  "localSpeedMs": 0,
+  "mineralPathByRank": {"2": {"via": 8, "pixels": 16}, "6": {"via": 1, "pixels": 82}, "7": {"via": 1, "pixels": 86}, "8": {"via": 2, "pixels": 96}},
+  "returnTrick": {"mode": "resend", "triggerPixels": 45, "triggerByRank": {"1": 60, "2": 78, "3": 52, "4": 44, "5": 66, "6": 66, "7": 76, "8": 50}},
+  "supply": { "atWorkers": 9, "offsetX": 0, "offsetY": 3 },
+  "runs": { "2h": 1 },
+  "enemyRace": "Terran"
+}

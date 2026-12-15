@@ -54,7 +54,7 @@ public sealed class MiningExperiment : IExperiment
     private readonly Dictionary<int, PatchMetrics> _patchById = new();
     private readonly SupplyBuilder? _supply;
     private readonly DetourSettings? _detour; // the config's detour, with the mineral-path fields added
-    private readonly HashSet<int> _pathRanks = new(); // fields that use the mineral-path trick
+    private readonly Dictionary<int, int> _pathPixels = new(); // fields that use the mineral-path trick, and where they turn
     private readonly ReturnTrick? _returnTrick;
     private readonly List<Unit> _completed = new();
 
@@ -354,8 +354,8 @@ public sealed class MiningExperiment : IExperiment
 
         if (!_detours.IsOnDetour(id)) return false;
 
-        var resume = _pathRanks.Contains(home.DistanceRank)
-            ? worker.GetDistance(_minerals[home.Patch.Id]) < _config.MineralPathPixels
+        var resume = _pathPixels.TryGetValue(home.DistanceRank, out var turnPixels)
+            ? worker.GetDistance(_minerals[home.Patch.Id]) < turnPixels
                 || frame - _detours.StartFrame(id) >= MineralPathTimeoutFrames
             : _detours.ShouldResume(id, snapshot.X, snapshot.Y, frame, detour.ResumePixels, detour.ResumeFrames);
         if (resume && worker.Gather(_minerals[home.Patch.Id]))
@@ -373,9 +373,30 @@ public sealed class MiningExperiment : IExperiment
     /// <summary>Adds a via field for every field that has a mineral-path waypoint and no detour of its own.</summary>
     private DetourSettings? WithMineralPath(DetourSettings? detour)
     {
-        if (_config.MineralPathPixels == null) return detour;
+        if (_config.MineralPathPixels == null && _config.MineralPathByRank == null) return detour;
 
         var via = detour?.ViaByRank != null ? new Dictionary<int, int>(detour.ViaByRank) : new Dictionary<int, int>();
+        if (_config.MineralPathByRank is { } steps)
+        {
+            foreach (var (rank, step) in steps)
+            {
+                if (rank > _base.Patches.Count || step.Via > _base.Patches.Count || !via.TryAdd(rank, step.Via)) continue;
+
+                _pathPixels[rank] = step.Pixels;
+            }
+        }
+        else if (_config.MineralPathPixels is { } pixels)
+        {
+            AddPaperWaypoints(via, pixels);
+        }
+
+        Console.WriteLine("Mineral path, field rank -> via rank: "
+            + string.Join(", ", _pathPixels.Keys.Order().Select(r => $"{r}->{via[r]}")));
+        return (detour ?? new DetourSettings()) with { ViaByRank = via };
+    }
+
+    private void AddPaperWaypoints(Dictionary<int, int> via, int pixels)
+    {
         var centers = _base.Patches.Select(p => ((double)p.Patch.Box.CenterX, (double)p.Patch.Box.CenterY)).ToList();
         for (var i = 0; i < centers.Count; i++)
         {
@@ -384,12 +405,8 @@ public sealed class MiningExperiment : IExperiment
             if (waypoint < 0 || via.ContainsKey(rank)) continue;
 
             via[rank] = _base.Patches[waypoint].DistanceRank;
-            _pathRanks.Add(rank);
+            _pathPixels[rank] = pixels;
         }
-
-        Console.WriteLine("Mineral path, field rank -> via rank: "
-            + string.Join(", ", _pathRanks.Order().Select(r => $"{r}->{via[r]}")));
-        return (detour ?? new DetourSettings()) with { ViaByRank = via };
     }
 
     private bool SendOnDetour(Unit worker, WorkerSnapshot snapshot, DetourSettings detour, int homeRank)

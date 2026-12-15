@@ -6,9 +6,15 @@
 // tricks.txt holds orders for the way back, per field:
 //   "<patch id> resend <gap>": return the cargo again when the worker's edge is this close to the depot;
 //   "<patch id> steer <x> <y> <reach>": move towards x,y, return the cargo within reach pixels of it.
-// Prints the minerals gathered per field from frame 2000 on.
+// and for the way out, which a field may have as well:
+//   "<patch id> path <via patch id> <distance>": gather the via field on delivery, turn to the own field
+//   once it is closer than this (Unit.GetDistance < distance), as mineralPathPixels in the bot.
+// Prints the minerals gathered per field from frame 2000 on, and the total at frames 2000, 4000 and the end.
 // scenario.chk is the map's inner file: the lab maps store it uncompressed, which OpenBW cannot read.
 // setup.txt holds "P <patch id> <x> <y>" and "W <worker id> <x> <y> <patch id>" lines.
+// "B <max workers> <supply at workers> <offset x> <offset y>" makes it a build-up run: workers are trained
+// all the time, the given one builds a Supply Depot at that tile offset from the depot, and every worker goes to the
+// field with the fewest workers, in the order of the P lines (nearest first), as PatchPicker does.
 
 #include <cstdio>
 #include <fstream>
@@ -38,7 +44,21 @@ struct Worker {
 	int trick_step = 0; // 0: trick not begun on this trip, 1: steering, 2: done
 	int trick_frame = 0;
 	bool carried = false;
+	bool on_path = false; // heading for the via field
+	int path_frame = 0;
 	int deliveries = 0;
+};
+
+struct PathTrick {
+	int via = 0;
+	int distance = 0;
+};
+
+struct BuildUp {
+	int max_workers = 0; // 0: only the placed workers
+	int supply_at = 0;
+	int offset_x = 0;
+	int offset_y = 0;
 };
 
 struct Trick {
@@ -48,7 +68,7 @@ struct Trick {
 	int distance = 0;
 };
 
-enum class Action { Gather, Move, ReturnCargo };
+enum class Action { Gather, Move, ReturnCargo, Train, BuildSupply };
 
 struct Command {
 	int frame;
@@ -60,7 +80,10 @@ struct Command {
 
 // A worker that never gets close to its steering point returns its cargo anyway.
 constexpr int SteerTimeout = 60;
+constexpr int PathTimeout = 120;
 constexpr int MeasureFrom = 2000;
+constexpr int WorkerCost = 50;
+constexpr int SupplyCost = 100;
 
 std::string order_name(Orders id) {
 	switch (id) {
@@ -71,10 +94,25 @@ std::string order_name(Orders id) {
 	case Orders::WaitForMinerals: return "WaitForMinerals";
 	case Orders::MiningMinerals: return "MiningMinerals";
 	case Orders::ReturnMinerals: return "ReturnMinerals";
+	case Orders::PlaceBuilding: return "PlaceBuilding";
+	case Orders::ConstructingBuilding: return "ConstructingBuilding";
 	case Orders::ResetCollision: return "ResetCollision";
 	case Orders::ResetHarvestCollision: return "ResetHarvestCollision";
 	default: return "Order" + std::to_string((int)id);
 	}
+}
+
+// Unit.GetDistance of BWAPI: edge to edge with the target's box one pixel larger, then the game's approximation.
+int bwapi_distance(const unit_t* u, const unit_t* target) {
+	auto& a = u->unit_type->dimensions;
+	auto& b = target->unit_type->dimensions;
+	xy p = u->sprite->position, q = target->sprite->position;
+	int dx = std::max(std::max(p.x - a.from.x - (q.x + b.to.x + 1), q.x - b.from.x - 1 - (p.x + a.to.x)), 0);
+	int dy = std::max(std::max(p.y - a.from.y - (q.y + b.to.y + 1), q.y - b.from.y - 1 - (p.y + a.to.y)), 0);
+	int low = std::min(dx, dy), high = std::max(dx, dy);
+	if (low < (high >> 2)) return high;
+	int part = (3 * low) >> 3;
+	return (part >> 5) + part + high - (high >> 4) - (high >> 6);
 }
 
 } // namespace
@@ -88,6 +126,7 @@ int main(int argc, char** argv) {
 		int frames = std::atoi(argv[4]);
 		bool swap_sizes = false;
 		std::map<int, Trick> tricks;
+		std::map<int, PathTrick> paths;
 		for (int i = 7; i < argc; ++i) {
 			if (std::string(argv[i]) == "swap") {
 				swap_sizes = true;
@@ -99,6 +138,12 @@ int main(int argc, char** argv) {
 				int patch;
 				std::string mode;
 				if (!(in >> patch >> mode)) continue;
+				if (mode == "path") {
+					PathTrick path;
+					if (!(in >> path.via >> path.distance)) throw std::runtime_error("bad trick line: " + line);
+					paths[patch] = path;
+					continue;
+				}
 				Trick trick;
 				trick.steer = mode == "steer";
 				if (trick.steer) in >> trick.x >> trick.y;
@@ -130,7 +175,9 @@ int main(int argc, char** argv) {
 
 		std::map<int, unit_t*> patches;
 		std::map<const unit_t*, int> patch_ids;
+		std::vector<int> field_order;
 		std::vector<Worker> workers;
+		BuildUp build_up;
 		auto at = [&](int x, int y) -> unit_t* {
 			for (unit_t* u : ptr(st.visible_units))
 				if (u->sprite->position == xy(x, y)) return u;
@@ -141,6 +188,10 @@ int main(int argc, char** argv) {
 			std::istringstream in(line);
 			char kind;
 			int id, x, y, patch = 0;
+			if (line[0] == 'B') {
+				in >> kind >> build_up.max_workers >> build_up.supply_at >> build_up.offset_x >> build_up.offset_y;
+				continue;
+			}
 			if (!(in >> kind >> id >> x >> y)) continue;
 			unit_t* u = at(x, y);
 			if (!u) {
@@ -152,6 +203,7 @@ int main(int argc, char** argv) {
 			if (kind == 'P') {
 				patches[id] = u;
 				patch_ids[u] = id;
+				field_order.push_back(id);
 			} else {
 				in >> patch;
 				workers.push_back({id, patch, u});
@@ -179,7 +231,74 @@ int main(int argc, char** argv) {
 		};
 
 		std::vector<Command> pending;
+		int owner = depot->owner;
+		int total_2000 = 0, total_4000 = 0;
+		int last_train = -1000, last_build = -1000;
+		unit_t* builder = nullptr;
+		bool placed = false, released = false;
+		xy_t<size_t> supply_tile;
+		auto fewest = [&]() {
+			std::map<int, int> count;
+			for (auto& w : workers) ++count[w.patch];
+			int best = field_order.at(0);
+			for (int field : field_order)
+				if (count[field] < count[best]) best = field;
+			return best;
+		};
+		// MiningExperiment and SupplyBuilder of the bot.
+		auto step_build_up = [&](int frame) {
+			int total = 0;
+			unit_t* supply = nullptr;
+			for (unit_t* u : ptr(st.visible_units)) {
+				if (u->owner != owner) continue;
+				if (u->unit_type->id == UnitTypes::Terran_Supply_Depot) supply = u;
+				if (u->unit_type->id != UnitTypes::Terran_SCV) continue;
+				++total;
+				if (!funcs.u_completed(u) || (u == builder && !released)) continue;
+				bool known = false;
+				for (auto& w : workers) known |= w.unit == u;
+				if (known) continue;
+				if (!builder && (int)workers.size() + 1 >= build_up.supply_at) {
+					builder = u;
+					continue;
+				}
+				workers.push_back({100 + (int)workers.size(), fewest(), u});
+			}
+			if (builder && !released) {
+				Orders order = builder->order_type->id;
+				if (!placed && supply) placed = true;
+				else if (!placed && frame - last_build >= CommandCooldown) {
+					if (st.current_minerals[owner] >= SupplyCost) {
+						if (order != Orders::PlaceBuilding) {
+							pending.push_back({frame + CommandLatency, builder, Action::BuildSupply, nullptr, {}});
+							last_build = frame;
+						}
+					} else if (order != Orders::Move) {
+						xy spot(int(supply_tile.x) * 32 + 48, int(supply_tile.y) * 32 + 32);
+						pending.push_back({frame + CommandLatency, builder, Action::Move, nullptr, spot});
+						last_build = frame;
+					}
+				} else if (placed && order != Orders::ConstructingBuilding) {
+					released = true;
+					workers.push_back({100 + (int)workers.size(), fewest(), builder});
+				}
+			}
+			int spoken_for = builder && !placed ? SupplyCost : 0;
+			if (total < build_up.max_workers && st.current_minerals[owner] - spoken_for >= WorkerCost
+				&& frame - last_train >= CommandCooldown && depot->build_queue.empty()) {
+				pending.push_back({frame + CommandLatency, depot, Action::Train, nullptr, {}});
+				last_train = frame;
+			}
+		};
+		if (build_up.max_workers) {
+			auto size = depot->unit_type->placement_size;
+			xy corner = depot->sprite->position - xy(size.x / 2, size.y / 2);
+			supply_tile = {size_t(corner.x / 32 + build_up.offset_x), size_t(corner.y / 32 + build_up.offset_y)};
+		}
 		for (int frame = 0; frame <= frames; ++frame) {
+			if (frame == 2000) total_2000 = st.total_minerals_gathered[owner];
+			if (frame == 4000) total_4000 = st.total_minerals_gathered[owner];
+			if (build_up.max_workers) step_build_up(frame);
 			for (auto& w : workers) {
 				unit_t* u = w.unit;
 				bool carrying = (u->carrying_flags & 2) != 0;
@@ -201,15 +320,29 @@ int main(int argc, char** argv) {
 					u->exact_position.x.raw_value / 256.0, u->exact_position.y.raw_value / 256.0,
 					u->current_speed.raw_value / 256.0);
 
+				bool delivered = w.carried && !carrying;
+				auto path = paths.find(w.patch);
+				if (delivered && path != paths.end()) {
+					pending.push_back({frame + CommandLatency, u, Action::Gather, patches.at(path->second.via), {}});
+					w.last_command = frame;
+					w.on_path = true;
+					w.path_frame = frame;
+				} else if (w.on_path && (bwapi_distance(u, patches.at(w.patch)) < path->second.distance
+					|| frame - w.path_frame >= PathTimeout)) {
+					pending.push_back({frame + CommandLatency, u, Action::Gather, patches.at(w.patch), {}});
+					w.last_command = frame;
+					w.on_path = false;
+				}
+
 				// The bot's lock: send the worker back when the game points it at another field.
 				bool idle = order == Orders::PlayerGuard || order == Orders::Guard;
 				bool strayed = (order == Orders::MoveToMinerals || order == Orders::WaitForMinerals) && target_id != w.patch;
-				if (!carrying && (idle || strayed) && frame - w.last_command >= CommandCooldown) {
+				if (!carrying && !w.on_path && (idle || strayed) && frame - w.last_command >= CommandCooldown) {
 					pending.push_back({frame + CommandLatency, u, Action::Gather, patches.at(w.patch), {}});
 					w.last_command = frame;
 				}
 
-				if (w.carried && !carrying && frame > MeasureFrom) ++w.deliveries;
+				if (delivered && frame > MeasureFrom) ++w.deliveries;
 				w.carried = carrying;
 				if (!carrying) w.trick_step = 0;
 				auto trick = tricks.find(w.patch);
@@ -242,15 +375,22 @@ int main(int argc, char** argv) {
 					funcs.action_order(c.unit->owner, funcs.get_order_type(Orders::Harvest1), c.target->sprite->position, c.target, nullptr, false);
 				else if (c.action == Action::Move)
 					funcs.action_order(c.unit->owner, funcs.get_order_type(Orders::Move), c.position, nullptr, nullptr, false);
+				else if (c.action == Action::Train)
+					funcs.action_train(c.unit->owner, funcs.get_unit_type(UnitTypes::Terran_SCV));
+				else if (c.action == Action::BuildSupply)
+					funcs.action_build(c.unit->owner, funcs.get_order_type(Orders::PlaceBuilding),
+						funcs.get_unit_type(UnitTypes::Terran_Supply_Depot), supply_tile);
 				else
 					funcs.action_return_cargo(c.unit->owner, false);
 			}
 		}
 		if (out) std::fclose(out);
-		int owner = workers.at(0).unit->owner;
 		std::map<int, int> per_field;
 		for (auto& w : workers) per_field[w.patch] += w.deliveries * 8;
 		for (auto& f : per_field) std::printf("field %d %d\n", f.first, f.second);
+		if (build_up.max_workers)
+			std::printf("workers %d, supply placed %d released %d\n", (int)workers.size(), placed, released);
+		std::printf("at2000 %d\nat4000 %d\n", total_2000, total_4000);
 		std::printf("gathered %d\n", st.total_minerals_gathered[owner]);
 	} catch (const std::exception& e) {
 		std::fprintf(stderr, "error: %s\n", e.what());

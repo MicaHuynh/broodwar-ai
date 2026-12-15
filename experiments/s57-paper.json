@@ -1,0 +1,14 @@
+{
+  // S57: the CIG 2017 Terran build-up at 2h with the depot below the Command Center, the paper's waypoints and the S56 return distances (docs/decisions/0071).
+  "experiment": "S57",
+  "variant": "paper",
+  "map": "AstralBalance-labT-2h.scx",
+  "frames": 8000,
+  "workers": 30,
+  "localSpeedMs": 0,
+  "mineralPathPixels": 40,
+  "returnTrick": {"mode": "resend", "triggerPixels": 45, "triggerByRank": {"1": 50, "2": 62, "3": 56, "4": 76, "5": 62, "6": 44, "7": 76, "8": 50}},
+  "supply": { "atWorkers": 9, "offsetX": 0, "offsetY": 3 },
+  "runs": { "2h": 1 },
+  "enemyRace": "Terran"
+}

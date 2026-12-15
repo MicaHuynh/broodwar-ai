@@ -27,7 +27,8 @@ public sealed record ExperimentConfig(
     bool SwapOnRetarget = false, // keep the field the game moves a worker to and send one of its workers back, see FieldSwap
     SupplySettings? Supply = null, // build one supply building during the build-up, see SupplyBuilder
     int? MineralPathPixels = null, // the CIG 2017 mineral-path trick, turning to the own field this close to it, see MineralPath
-    ReturnTrickSettings? ReturnTrick = null) // orders on the way back to the depot, see ReturnTrick
+    ReturnTrickSettings? ReturnTrick = null, // orders on the way back to the depot, see ReturnTrick
+    Dictionary<int, PathStep>? MineralPathByRank = null) // own waypoints per field by distance rank, instead of mineralPathPixels
 {
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -75,6 +76,9 @@ public sealed record ExperimentConfig(
             throw new FormatException("returnTrick needs mode resend, center or queue and a positive triggerPixels");
         if (config.MineralPathPixels is <= 0)
             throw new FormatException("mineralPathPixels must be positive");
+        if (config.MineralPathByRank is { } paths
+            && (config.MineralPathPixels != null || paths.Any(p => p.Key < 1 || p.Value.Via < 1 || p.Value.Via == p.Key || p.Value.Pixels <= 0)))
+            throw new FormatException("mineralPathByRank needs another field's rank and positive pixels, and no mineralPathPixels");
         if (config.Supply is { AtWorkers: < 1 })
             throw new FormatException("supply.atWorkers must be positive");
 

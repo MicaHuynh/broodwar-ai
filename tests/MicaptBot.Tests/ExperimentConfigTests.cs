@@ -40,4 +40,25 @@ public class ExperimentConfigTests
     {
         Assert.Throws<FormatException>(() => ExperimentConfig.Parse(json));
     }
+
+    [Fact]
+    public void MineralPathByRankIsRead()
+    {
+        var config = ExperimentConfig.Parse("""
+            {"experiment":"E0","variant":"v","map":"m","frames":100,"workers":9,
+             "mineralPathByRank":{"8":{"via":2,"pixels":96}}}
+            """);
+
+        Assert.Equal(new PathStep(2, 96), config.MineralPathByRank![8]);
+    }
+
+    [Theory]
+    [InlineData("\"mineralPathByRank\":{\"8\":{\"via\":8,\"pixels\":96}}")]
+    [InlineData("\"mineralPathByRank\":{\"8\":{\"via\":2,\"pixels\":0}}")]
+    [InlineData("\"mineralPathPixels\":40,\"mineralPathByRank\":{\"8\":{\"via\":2,\"pixels\":96}}")]
+    public void BadMineralPathByRankIsRejected(string setting)
+    {
+        Assert.Throws<FormatException>(() => ExperimentConfig.Parse(
+            "{\"experiment\":\"E0\",\"variant\":\"v\",\"map\":\"m\",\"frames\":100,\"workers\":9," + setting + "}"));
+    }
 }
