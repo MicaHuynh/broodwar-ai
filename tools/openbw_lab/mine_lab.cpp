@@ -26,7 +26,7 @@ using namespace bwgame;
 
 namespace {
 
-// A BWAPI command given after frame f acts in the second step after it (events.csv of S51).
+// A BWAPI command given after frame f is carried out at the end of the second step after it.
 constexpr int CommandLatency = 2;
 constexpr int CommandCooldown = 8;
 
@@ -233,6 +233,8 @@ int main(int argc, char** argv) {
 					}
 				}
 			}
+			// The real game carries out commands after the units moved, not before (docs/decisions/0070).
+			player.next_frame();
 			for (auto& c : pending) {
 				if (c.frame != frame + 1) continue;
 				funcs.action_select(c.unit->owner, c.unit);
@@ -243,7 +245,6 @@ int main(int argc, char** argv) {
 				else
 					funcs.action_return_cargo(c.unit->owner, false);
 			}
-			player.next_frame();
 		}
 		if (out) std::fclose(out);
 		int owner = workers.at(0).unit->owner;
