@@ -1,0 +1,14 @@
+{
+  // S60: paths, arrival and return distances swept in OpenBW for 7h, 21 probes over 60000 frames (docs/decisions/0075).
+  "experiment": "S60",
+  "variant": "tuned-21",
+  "map": "CircuitBreaker-lab36r-7h.scx",
+  "frames": 62000,
+  "workers": 21,
+  "localSpeedMs": 0,
+  "mineralPathByRank": {"1": {"via": 8, "pixels": 48}, "2": {"via": 2, "pixels": 52}, "3": {"via": 3, "pixels": 52}, "4": {"via": 4, "pixels": 84}, "5": {"via": 5, "pixels": 44}, "6": {"via": 6, "pixels": 36}, "7": {"via": 7, "pixels": 52}, "8": {"via": 1, "pixels": 80}},
+  "returnTrick": {"mode": "resend", "triggerPixels": 45, "triggerByRank": {"1": 36, "2": 0, "3": 0, "4": 0, "5": 28, "6": 0, "7": 0, "8": 64, "9": 0}},
+  "patchOrder": [8, 9, 7, 1, 4, 5, 2, 3, 6],
+  "runs": { "7h": 1 },
+  "enemyRace": "Terran"
+}

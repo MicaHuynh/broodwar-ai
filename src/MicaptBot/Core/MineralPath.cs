@@ -1,7 +1,10 @@
 namespace MicaptBot.Core;
 
 /// <summary>The waypoint of one field's workers (docs/decisions/0071).</summary>
-/// <param name="Via">Distance rank of the field to gather first.</param>
+/// <param name="Via">
+/// Distance rank of the field to gather first. The own rank orders the own field again once it is close
+/// (docs/decisions/0075).
+/// </param>
 /// <param name="Pixels">Turn to the own field once it is closer than this.</param>
 public sealed record PathStep(int Via, int Pixels);
 

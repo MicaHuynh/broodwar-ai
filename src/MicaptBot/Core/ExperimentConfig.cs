@@ -72,14 +72,14 @@ public sealed record ExperimentConfig(
         if (config.ResendLeadFrames is < 0)
             throw new FormatException("resendLeadFrames must not be negative");
         if (config.ReturnTrick is { } rt && (rt.Mode is not ("resend" or "center" or "queue" or "queueonly" or "queuesplit") || rt.TriggerPixels <= 0
-            || rt.TriggerByRank?.Values.Any(pixels => pixels <= 0) == true
+            || rt.TriggerByRank?.Values.Any(pixels => pixels < 0) == true
             || rt.Queued is not ("gather" or "stop" or "move")))
             throw new FormatException("returnTrick needs mode resend, center or queue and a positive triggerPixels");
         if (config.MineralPathPixels is <= 0)
             throw new FormatException("mineralPathPixels must be positive");
         if (config.MineralPathByRank is { } paths
-            && (config.MineralPathPixels != null || paths.Any(p => p.Key < 1 || p.Value.Via < 1 || p.Value.Via == p.Key || p.Value.Pixels <= 0)))
-            throw new FormatException("mineralPathByRank needs another field's rank and positive pixels, and no mineralPathPixels");
+            && (config.MineralPathPixels != null || paths.Any(p => p.Key < 1 || p.Value.Via < 1 || p.Value.Pixels <= 0)))
+            throw new FormatException("mineralPathByRank needs field ranks and positive pixels, and no mineralPathPixels");
         if (config.CoopQueue is { } coop && (coop.Waypoints is not ("code" or "paper" or "none") || string.IsNullOrEmpty(coop.TravelTimes)))
             throw new FormatException("coopQueue needs waypoints code, paper or none and a travelTimes file");
         if (config.Supply is { AtWorkers: < 1 })

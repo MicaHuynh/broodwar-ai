@@ -53,7 +53,7 @@ public class ExperimentConfigTests
     }
 
     [Theory]
-    [InlineData("\"mineralPathByRank\":{\"8\":{\"via\":8,\"pixels\":96}}")]
+    [InlineData("\"mineralPathByRank\":{\"8\":{\"via\":0,\"pixels\":96}}")]
     [InlineData("\"mineralPathByRank\":{\"8\":{\"via\":2,\"pixels\":0}}")]
     [InlineData("\"mineralPathPixels\":40,\"mineralPathByRank\":{\"8\":{\"via\":2,\"pixels\":96}}")]
     public void BadMineralPathByRankIsRejected(string setting)

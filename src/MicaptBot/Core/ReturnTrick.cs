@@ -17,7 +17,8 @@ namespace MicaptBot.Core;
 /// <param name="TouchPixels">Edge gap that counts as touching, for "center".</param>
 /// <param name="Queued">For "queue": the order queued after the return, gather, stop or move (to the own field).
 /// Only orders whose orders.dat flag 7 is clear (stop, move) let the worker skip braking (docs/decisions/0067).</param>
-/// <param name="TriggerByRank">Trigger per own field by distance rank, instead of TriggerPixels (docs/decisions/0070).</param>
+/// <param name="TriggerByRank">Trigger per own field by distance rank, instead of TriggerPixels;
+/// 0 turns the trick off for that field (docs/decisions/0070, 0075).</param>
 public sealed record ReturnTrickSettings(
     string Mode, int TriggerPixels, int TouchPixels = 1, string Queued = "gather", Dictionary<int, int>? TriggerByRank = null)
 {
@@ -72,7 +73,8 @@ public sealed class ReturnTrick
         if (_started.TryGetValue(workerId, out var start))
             return gap <= _settings.TouchPixels || frame - start >= TimeoutFrames ? ReturnAction.ReturnCargo : ReturnAction.None;
 
-        if (order != "ReturnMinerals" || gap > _settings.TriggerFor(homeRank)) return ReturnAction.None;
+        var trigger = _settings.TriggerFor(homeRank);
+        if (order != "ReturnMinerals" || trigger == 0 || gap > trigger) return ReturnAction.None;
 
         return _settings.Mode switch
         {
