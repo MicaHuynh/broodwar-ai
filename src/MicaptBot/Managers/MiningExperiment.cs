@@ -56,6 +56,7 @@ public sealed class MiningExperiment : IExperiment
     private readonly DetourSettings? _detour; // the config's detour, with the mineral-path fields added
     private readonly Dictionary<int, int> _pathPixels = new(); // fields that use the mineral-path trick, and where they turn
     private readonly ReturnTrick? _returnTrick;
+    private readonly CoopDriver? _coop;
     private readonly List<Unit> _completed = new();
 
     public MiningExperiment(Game game, RunLog log, ExperimentConfig config)
@@ -81,6 +82,7 @@ public sealed class MiningExperiment : IExperiment
         if (config.ReturnTrick is { } returnTrick) _returnTrick = new ReturnTrick(returnTrick);
         foreach (var mineral in _base.Base.Minerals) _minerals[mineral.Unit.GetID()] = mineral.Unit;
         foreach (var patch in _base.Patches) _patchById[patch.Patch.Id] = patch;
+        if (config.CoopQueue is { } coop) _coop = new CoopDriver(coop, _base, _minerals, log);
         WritePatches(game);
     }
 
@@ -103,6 +105,7 @@ public sealed class MiningExperiment : IExperiment
         }
 
         if (_supply != null) StepSupply(game, frame, gathered);
+        _coop?.BeginFrame(_completed);
         foreach (var unit in _completed)
             if (_supply == null || !_supply.Holds(unit.GetID())) Handle(unit, frame, gathered);
 
@@ -130,6 +133,7 @@ public sealed class MiningExperiment : IExperiment
         _approach?.Finish(unitId);
         _approachDone.Remove(unitId);
         _returnPending.Remove(unitId);
+        _coop?.Forget(unitId);
         _assigned.Remove(unitId);
         _carrying.Remove(unitId);
         _lastTarget.Remove(unitId);
@@ -145,6 +149,13 @@ public sealed class MiningExperiment : IExperiment
     private void Handle(Unit worker, int frame, int gathered)
     {
         var id = worker.GetID();
+        var coopOrder = default(CoopOrder);
+        if (_coop != null)
+        {
+            coopOrder = _coop.Step(worker, UnitSnapshots.Of(worker), frame);
+            _assigned[id] = _coop.FieldOf(id);
+        }
+
         if (!_assigned.TryGetValue(id, out var patch))
         {
             if (_benched.Contains(id)) return;
@@ -164,6 +175,12 @@ public sealed class MiningExperiment : IExperiment
         var trip = _trips.Observe(frame, snapshot, patch.Patch.Id);
         if (trip != null)
             _log.AddRow("trips.csv", TripCsv.Header, TripCsv.Row(_log.RunId, _base.StartId, patch, trip));
+
+        if (_coop != null)
+        {
+            Cooperate(worker, patch, snapshot, coopOrder, frame, gathered);
+            return;
+        }
 
         var change = _cargo.Observe(id, snapshot.Carrying);
         _carrying[id] = snapshot.Carrying;
@@ -200,6 +217,13 @@ public sealed class MiningExperiment : IExperiment
         if (!MineralLock.NeedsGather(snapshot, patch.Patch.Id, worker.IsIdle())) return;
         if (_lastCommandFrame.TryGetValue(id, out var last) && frame - last < CommandCooldownFrames) return;
         if (worker.Gather(_minerals[patch.Patch.Id])) Commanded(frame, snapshot, gathered);
+    }
+
+    private void Cooperate(Unit worker, PatchMetrics home, WorkerSnapshot snapshot, CoopOrder order, int frame, int gathered)
+    {
+        if (Return(worker, home, snapshot, frame, gathered) || order.Kind == CoopOrderKind.None) return;
+        if (order.Repeat && _lastCommandFrame.TryGetValue(snapshot.WorkerId, out var last) && frame - last < CommandCooldownFrames) return;
+        if (_coop!.Send(worker, order)) Commanded(frame, snapshot, gathered);
     }
 
     /// <returns>True while the return trick owns the worker, so no other order is given.</returns>

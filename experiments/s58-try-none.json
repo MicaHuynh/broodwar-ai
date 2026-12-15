@@ -1,0 +1,14 @@
+{
+  // S58 pilot: the CIG 2017 cooperative pathfinding and queue, none waypoints, every frame recorded (docs/decisions/0072).
+  "experiment": "S58-try",
+  "variant": "none",
+  "map": "AstralBalance-labT-2h.scx",
+  "frames": 8000,
+  "workers": 30,
+  "localSpeedMs": 0,
+  "coopQueue": {"waypoints": "none", "travelTimes": "s58-travel-start.csv"},
+  "track": true,
+  "supply": { "atWorkers": 9, "offsetX": 0, "offsetY": 3 },
+  "runs": { "2h": 1 },
+  "enemyRace": "Terran"
+}

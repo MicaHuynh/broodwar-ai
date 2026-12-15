@@ -28,6 +28,7 @@ public sealed record ExperimentConfig(
     SupplySettings? Supply = null, // build one supply building during the build-up, see SupplyBuilder
     int? MineralPathPixels = null, // the CIG 2017 mineral-path trick, turning to the own field this close to it, see MineralPath
     ReturnTrickSettings? ReturnTrick = null, // orders on the way back to the depot, see ReturnTrick
+    CoopQueueSettings? CoopQueue = null, // the best algorithm of the CIG 2017 paper; replaces the lock, see CoopQueue
     Dictionary<int, PathStep>? MineralPathByRank = null) // own waypoints per field by distance rank, instead of mineralPathPixels
 {
     private static readonly JsonSerializerOptions Options = new()
@@ -79,6 +80,8 @@ public sealed record ExperimentConfig(
         if (config.MineralPathByRank is { } paths
             && (config.MineralPathPixels != null || paths.Any(p => p.Key < 1 || p.Value.Via < 1 || p.Value.Via == p.Key || p.Value.Pixels <= 0)))
             throw new FormatException("mineralPathByRank needs another field's rank and positive pixels, and no mineralPathPixels");
+        if (config.CoopQueue is { } coop && (coop.Waypoints is not ("code" or "paper" or "none") || string.IsNullOrEmpty(coop.TravelTimes)))
+            throw new FormatException("coopQueue needs waypoints code, paper or none and a travelTimes file");
         if (config.Supply is { AtWorkers: < 1 })
             throw new FormatException("supply.atWorkers must be positive");
 
