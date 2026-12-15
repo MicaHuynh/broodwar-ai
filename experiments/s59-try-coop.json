@@ -1,0 +1,14 @@
+{
+  // S59 pilot at 8h: the CIG 2017 cooperative pathfinding and queue, code waypoints (docs/decisions/0073).
+  "experiment": "S59-try",
+  "variant": "coop",
+  "map": "AstralBalance-labT-8h.scx",
+  "frames": 8000,
+  "workers": 30,
+  "localSpeedMs": 0,
+  "coopQueue": {"waypoints": "code", "travelTimes": "s59-travel-code.csv"},
+  "track": false,
+  "supply": { "atWorkers": 9, "offsetX": 0, "offsetY": 3 },
+  "runs": { "8h": 1 },
+  "enemyRace": "Terran"
+}

@@ -21,6 +21,17 @@ public class CoopTests
     }
 
     [Fact]
+    public void CodeWaypoints_AreMirroredForFieldsLeftAndAbove()
+    {
+        // The same base turned around a depot at (320, 2672), as at 8 o'clock.
+        var turned = Centers.Select(c => PixelBox.Around(320 - (c.X - 3776), 2672 - (c.Y - 400), 32, 16, 31, 15)).ToList();
+        var result = CoopWaypoints.Code(320, 2672, turned);
+
+        Assert.Equal([6, 7, 6, 7, -1, -1, -1, -1], result.Select(w => w.ViaField));
+        Assert.Equal((64, 2704), result[5].Point);
+    }
+
+    [Fact]
     public void PaperWaypoints_UseAPointOnlyWithoutAViaField()
     {
         var result = CoopWaypoints.Paper(3776, 400, Fields);

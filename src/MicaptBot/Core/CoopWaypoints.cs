@@ -30,20 +30,23 @@ public static class CoopWaypoints
     }
 
     /// <summary>
-    /// The released code handles only bases whose fields lie right of and below the depot. A field is a
-    /// waypoint only when exactly two nearer neighbours can share it.
+    /// The released code handles only bases whose fields lie right of and below the depot; a base with its
+    /// fields on the left or above is mirrored onto that case. A field is a waypoint only when exactly two
+    /// nearer neighbours can share it.
     /// </summary>
     public static CoopWaypoint[] Code(double depotX, double depotY, IReadOnlyList<PixelBox> fields)
     {
         var via = new int[fields.Count];
         Array.Fill(via, -1);
-        bool Below(int i) => fields[i].CenterY - depotY >= fields[i].CenterX - depotX;
+        var flipX = fields.Average(f => f.CenterX) < depotX ? -1 : 1;
+        var flipY = fields.Average(f => f.CenterY) < depotY ? -1 : 1;
+        bool Below(int i) => (fields[i].CenterY - depotY) * flipY >= (fields[i].CenterX - depotX) * flipX;
 
         for (var i = 0; i < fields.Count; i++)
         {
             var below = Below(i);
             var nearer = Neighbours(fields, i).Where(k => via[k] < 0 && Below(k) == below
-                && (below ? fields[k].CenterY < fields[i].CenterY : fields[k].CenterX < fields[i].CenterX)).ToList();
+                && (below ? (fields[k].CenterY - fields[i].CenterY) * flipY < 0 : (fields[k].CenterX - fields[i].CenterX) * flipX < 0)).ToList();
             if (nearer.Count == 2) via[nearer[0]] = via[nearer[1]] = i;
         }
 
@@ -54,7 +57,7 @@ public static class CoopWaypoints
             if (via[i] < 0 && Neighbours(fields, i).Count() == 1)
             {
                 var side = Below(i) ? -PointOffset : PointOffset;
-                point = (fields[i].CenterX + side, fields[i].CenterY - side);
+                point = (fields[i].CenterX + (side * flipX), fields[i].CenterY - (side * flipY));
             }
 
             result[i] = new CoopWaypoint(via[i], point);
