@@ -77,4 +77,13 @@ public class ReturnTrickTests
         trick.Ordered(1, ReturnAction.QueueOnly, 0);
         Assert.Equal(ReturnAction.None, trick.Decide(1, true, "ReturnMinerals", 110, 1));
     }
+
+    [Fact]
+    public void TriggerByRank_OverridesTheCommonTrigger()
+    {
+        var trick = new ReturnTrick(new ReturnTrickSettings("resend", 45, TriggerByRank: new() { [4] = 73 }));
+        Assert.Equal(ReturnAction.ReturnCargo, trick.Decide(1, true, "ReturnMinerals", 70, 0, homeRank: 4));
+        Assert.Equal(ReturnAction.None, trick.Decide(2, true, "ReturnMinerals", 70, 0, homeRank: 5));
+        Assert.Equal(ReturnAction.ReturnCargo, trick.Decide(2, true, "ReturnMinerals", 45, 1, homeRank: 5));
+    }
 }

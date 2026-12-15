@@ -215,7 +215,7 @@ public sealed class MiningExperiment : IExperiment
         }
 
         var gap = ReturnTrick.Gap(_base.Depot, snapshot.X, snapshot.Y);
-        var action = _returnTrick.Decide(id, snapshot.Carrying, snapshot.Order, gap, frame);
+        var action = _returnTrick.Decide(id, snapshot.Carrying, snapshot.Order, gap, frame, home.DistanceRank);
         var accepted = action switch
         {
             ReturnAction.ReturnCargo => worker.ReturnCargo(),

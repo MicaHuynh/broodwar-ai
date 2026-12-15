@@ -1,0 +1,13 @@
+{
+  // S55: 16 placed SCVs at 2h Astral Balance, the return ordered again at a distance per field (docs/decisions/0070).
+  "experiment": "S55",
+  "variant": "T-rank",
+  "map": "AstralBalance-lab16T-2h.scx",
+  "frames": 8000,
+  "workers": 16,
+  "localSpeedMs": 0,
+  "returnTrick": {"mode": "resend", "triggerPixels": 45, "triggerByRank": {"1": 47, "2": 59, "3": 49, "4": 73, "5": 61, "6": 51, "7": 71, "8": 43}},
+  "track": true,
+  "runs": { "2h": 1 },
+  "enemyRace": "Terran"
+}

@@ -70,6 +70,7 @@ public sealed record ExperimentConfig(
         if (config.ResendLeadFrames is < 0)
             throw new FormatException("resendLeadFrames must not be negative");
         if (config.ReturnTrick is { } rt && (rt.Mode is not ("resend" or "center" or "queue" or "queueonly" or "queuesplit") || rt.TriggerPixels <= 0
+            || rt.TriggerByRank?.Values.Any(pixels => pixels <= 0) == true
             || rt.Queued is not ("gather" or "stop" or "move")))
             throw new FormatException("returnTrick needs mode resend, center or queue and a positive triggerPixels");
         if (config.MineralPathPixels is <= 0)

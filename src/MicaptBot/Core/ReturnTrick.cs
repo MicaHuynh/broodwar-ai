@@ -17,7 +17,13 @@ namespace MicaptBot.Core;
 /// <param name="TouchPixels">Edge gap that counts as touching, for "center".</param>
 /// <param name="Queued">For "queue": the order queued after the return, gather, stop or move (to the own field).
 /// Only orders whose orders.dat flag 7 is clear (stop, move) let the worker skip braking (docs/decisions/0067).</param>
-public sealed record ReturnTrickSettings(string Mode, int TriggerPixels, int TouchPixels = 1, string Queued = "gather");
+/// <param name="TriggerByRank">Trigger per own field by distance rank, instead of TriggerPixels (docs/decisions/0070).</param>
+public sealed record ReturnTrickSettings(
+    string Mode, int TriggerPixels, int TouchPixels = 1, string Queued = "gather", Dictionary<int, int>? TriggerByRank = null)
+{
+    public int TriggerFor(int homeRank) =>
+        TriggerByRank != null && TriggerByRank.TryGetValue(homeRank, out var pixels) ? pixels : TriggerPixels;
+}
 
 /// <summary>What the worker on the way back should be told this frame.</summary>
 public enum ReturnAction { None, ReturnCargo, MoveToCenter, ReturnAndQueueGather, QueueOnly }
@@ -58,7 +64,7 @@ public sealed class ReturnTrick
     }
 
     /// <returns>The order to give, or None. The caller reports back with <see cref="Ordered"/>.</returns>
-    public ReturnAction Decide(int workerId, bool carrying, string order, int gap, int frame)
+    public ReturnAction Decide(int workerId, bool carrying, string order, int gap, int frame, int homeRank = 0)
     {
         if (!carrying || _done.Contains(workerId)) return ReturnAction.None;
         if (_queueNext.Contains(workerId)) return ReturnAction.QueueOnly;
@@ -66,7 +72,7 @@ public sealed class ReturnTrick
         if (_started.TryGetValue(workerId, out var start))
             return gap <= _settings.TouchPixels || frame - start >= TimeoutFrames ? ReturnAction.ReturnCargo : ReturnAction.None;
 
-        if (order != "ReturnMinerals" || gap > _settings.TriggerPixels) return ReturnAction.None;
+        if (order != "ReturnMinerals" || gap > _settings.TriggerFor(homeRank)) return ReturnAction.None;
 
         return _settings.Mode switch
         {
