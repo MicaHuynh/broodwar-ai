@@ -1,0 +1,13 @@
+{
+  // S59: the CIG 2017 Terran build-up at 8h, the paper's cooperative pathfinding and queue (docs/decisions/0073).
+  "experiment": "S59",
+  "variant": "coop",
+  "map": "AstralBalance-labT-8h.scx",
+  "frames": 8000,
+  "workers": 30,
+  "localSpeedMs": 0,
+  "coopQueue": {"waypoints": "code", "travelTimes": "s59-travel-code.csv"},
+  "supply": { "atWorkers": 9, "offsetX": 0, "offsetY": 3 },
+  "runs": { "8h": 1 },
+  "enemyRace": "Terran"
+}

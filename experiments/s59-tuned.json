@@ -1,0 +1,14 @@
+{
+  // S59: the CIG 2017 Terran build-up at 8h, waypoints and return distances swept in OpenBW for this base (docs/decisions/0073).
+  "experiment": "S59",
+  "variant": "tuned",
+  "map": "AstralBalance-labT-8h.scx",
+  "frames": 8000,
+  "workers": 30,
+  "localSpeedMs": 0,
+  "mineralPathByRank": {"3": {"via": 4, "pixels": 68}, "4": {"via": 5, "pixels": 66}, "7": {"via": 3, "pixels": 92}},
+  "returnTrick": {"mode": "resend", "triggerPixels": 45, "triggerByRank": {"1": 56, "2": 32, "3": 38, "4": 29, "5": 29, "6": 59, "7": 41, "8": 32}},
+  "supply": { "atWorkers": 9, "offsetX": 0, "offsetY": 3 },
+  "runs": { "8h": 1 },
+  "enemyRace": "Terran"
+}
