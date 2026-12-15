@@ -1,0 +1,14 @@
+{
+  // S58 pilot: the CIG 2017 cooperative pathfinding and queue, code waypoints, plus the return distances of S56 (docs/decisions/0072).
+  "experiment": "S58-try",
+  "variant": "code-return",
+  "map": "AstralBalance-labT-2h.scx",
+  "frames": 8000,
+  "workers": 30,
+  "localSpeedMs": 0,
+  "coopQueue": {"waypoints": "code", "travelTimes": "s58-travel-code.csv"},
+  "returnTrick": {"mode": "resend", "triggerPixels": 45, "triggerByRank": {"1": 50, "2": 62, "3": 56, "4": 76, "5": 62, "6": 44, "7": 76, "8": 50}},
+  "supply": { "atWorkers": 9, "offsetX": 0, "offsetY": 3 },
+  "runs": { "2h": 1 },
+  "enemyRace": "Terran"
+}
