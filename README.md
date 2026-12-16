@@ -18,4 +18,10 @@ dotnet test
 dotnet run --project src/MicaptBot
 ```
 
+## Số liệu của devblog
+
+- `data/devblog-01/`: các trận của bài "Một căn cần bao nhiêu probe?", kèm cách tính lại.
+- `tools/openbw_lab/`: mô phỏng bằng [OpenBW](https://github.com/OpenBW/openbw). Cần tự build `mine_lab.exe` (`build.ps1`) và tự có file `.mpq` của game.
+- `docs/decisions/`: ghi chú từng thí nghiệm.
+
 StarCraft: Brood War © Blizzard Entertainment. Bot chỉ chạy offline và trên ladder bot, không dùng trên Battle.net.
