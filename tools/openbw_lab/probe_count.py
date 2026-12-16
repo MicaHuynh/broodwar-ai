@@ -5,13 +5,17 @@ Every command needs mine_lab.exe (build.ps1), a folder with the game's .mpq file
 
     python tools/openbw_lab/probe_count.py predict s60-tuned-21 s61-tuned-22 s63-tuned-5h-22 s63-tuned-2h-21
     python tools/openbw_lab/probe_count.py pulled  s60-tuned-21 ...    # how often the game moves a waiting worker
-    python tools/openbw_lab/probe_count.py sweep 5h                    # the settings of every field, slow
+    python tools/openbw_lab/probe_count.py sweep 5h 7h 2h 10h          # find the settings again, 4-15 minutes a base
     python tools/openbw_lab/probe_count.py trips                       # shortest trip per field, Circuit Breaker
     python tools/openbw_lab/probe_count.py astral                      # prediction and count on Astral Balance, slow
 
 predict compares the income with the ceiling measured in the real game (docs/decisions/0033); astral has
 no such match, so it uses the simulated income of four workers per field.
 Which worker goes to which field is shuffled per run: the seed alone hardly changes a match.
+
+sweep changes one field at a time and stops at settings no single change improves. Where it ends depends on
+the steps and their order, so each base repeats the steps that gave its settings (RECIPES). It finds good
+settings, not the best ones.
 """
 
 import argparse
@@ -39,6 +43,13 @@ PUBLISHED = REPO / "data" / "devblog-01"
 CEILING = {"2h": 5345.6, "5h": 5397.2, "7h": 5392.0, "10h": 5389.6}  # minerals per 6000 frames
 MEASURE_FROM = 2000
 LONG, MIDDLE, SHORT = 62000, 20000, 8000
+# How the settings in experiments/ were found, and the file they went into (docs/decisions/0074, 0076, 0078).
+RECIPES = {
+    "5h": (("back first",), "s63-tuned-5h-22"),
+    "7h": (("out first",), "s60-tuned-21"),
+    "2h": (("out first", "refine", "refine"), "s63-tuned-2h-21"),
+    "10h": (("out first", "refine", "refine"), "s61-tuned-22"),
+}
 SLOW_TRIP = 155  # frames, docs/decisions/0079
 POOL = ThreadPoolExecutor(max(1, (os.cpu_count() or 3) - 2))
 
@@ -58,12 +69,13 @@ class Base:
         others = (f for f in self.ids if f != field)
         return sorted(others, key=lambda f: abs(self.fields[f][0] - x) + abs(self.fields[f][1] - y))[:count]
 
-    def run(self, tricks, assignment, seed, frames, track="-"):
+    def run(self, tricks, assignment, seed, frames, track="-", shuffle=True):
         """Minerals per 6000 frames of every field, from frame 2000 on."""
         rng = random.Random(seed)
         assignment, places = assignment[:], self.workers[:]
-        rng.shuffle(assignment)
-        rng.shuffle(places)
+        if shuffle:
+            rng.shuffle(assignment)
+            rng.shuffle(places)
         setup = [f"P {field} {x} {y}" for field, (x, y) in self.fields.items()]
         setup += [f"W {100 + i} {places[i][0]} {places[i][1]} {field}" for i, field in enumerate(assignment)]
         with tempfile.TemporaryDirectory() as folder:
@@ -77,8 +89,8 @@ class Base:
         lines = (line.split() for line in done.stdout.splitlines() if line.startswith("field"))
         return {int(field): int(minerals) * 6000 / (frames - MEASURE_FROM) for _, field, minerals in lines}
 
-    def start(self, tricks, assignment, seeds, frames):
-        return [POOL.submit(self.run, tricks, assignment, seed, frames) for seed in seeds]
+    def start(self, tricks, assignment, seeds, frames, shuffle=True):
+        return [POOL.submit(self.run, tricks, assignment, seed, frames, shuffle=shuffle) for seed in seeds]
 
     def per_field(self, tricks, assignment, seeds, frames):
         results = [future.result() for future in self.start(tricks, assignment, seeds, frames)]
@@ -228,44 +240,84 @@ def astral():
             print(f"  {label}: needs {need}  {percent}", flush=True)
 
 
-def sweep(clock):
-    """Two rounds over all fields at 2 workers per field; every choice is kept while the next field is swept."""
-    base = circuit_breaker(clock)
-    ways, backs = {}, {}
+class Sweep:
+    """Settings for two workers per field, improved one field at a time."""
 
-    def tricks(w, b):
-        return [f"{f} path {v} {gap}" for f, (v, gap) in w.items()] + [f"{f} resend {gap}" for f, gap in b.items()]
+    def __init__(self, base):
+        self.base, self.ways, self.backs = base, {}, {}
 
-    def choose(field, options, build):
-        """The smoothed best option, or nothing when it gains less than 0.4% over no trick."""
-        futures = [base.start(build(option), base.ids * 2, range(1, 9), MIDDLE) for option in options]
-        income = [mean(f.result()[field] for f in group) for group in futures]
+    @staticmethod
+    def tricks(ways, backs):
+        return [f"{f} path {via} {gap}" for f, (via, gap) in ways.items()] + [f"{f} resend {gap}" for f, gap in backs.items()]
+
+    def choose(self, field, options, build, refine):
+        """The best option after smoothing over its neighbours, or None when it gains too little over no trick."""
+        seeds, frames, gain = (range(1, 9), MIDDLE, 1.004) if refine else (range(1, 5), 14000, 1.005)
+        options = [None, *options]
+        futures = [self.base.start(build(o), self.base.ids * 2, seeds, frames, shuffle=refine) for o in options]
+        income = [mean(future.result()[field] for future in group) for group in futures]
         smooth = [income[0]]
         for i in range(1, len(options)):
             around = [j for j in (i - 1, i, i + 1) if 0 < j < len(options) and options[j][0] == options[i][0]]
             smooth.append(mean(income[j] for j in around))
         i = max(range(len(smooth)), key=smooth.__getitem__)
-        return options[i] if smooth[i] > 1.004 * income[0] else None
+        return options[i] if smooth[i] > gain * income[0] else None
 
+    @staticmethod
     def put(choices, field, value):
         rest = {f: v for f, v in choices.items() if f != field}
         return rest | ({field: value} if value else {})
 
-    for number in (1, 2):
-        for field in base.ids:
-            options = [None] + [(field, gap) for gap in range(20, 100, 8)]
-            options += [(via, gap) for via in base.neighbours(field) for gap in range(24, 152, 12)]
-            ways = put(ways, field, choose(field, options, lambda o: tricks(put(ways, field, o), backs)))
-            back = choose(field, [None] + [(0, gap) for gap in range(8, 96, 4)],
-                          lambda o: tricks(ways, put(backs, field, o and o[1])))
-            backs = put(backs, field, back and back[1])
-            print(f"round {number} field {field}: path {ways.get(field)} resend {backs.get(field)}", flush=True)
-        two = base.per_field(tricks(ways, backs), base.ids * 2, range(400, 416), MIDDLE)
+    def way_out(self, field, own, gaps, refine=False):
+        options = [(field, gap) for gap in own] + [(via, gap) for via in self.base.neighbours(field) for gap in gaps]
+        best = self.choose(field, options, lambda o: self.tricks(self.put(self.ways, field, o), self.backs), refine)
+        self.ways = self.put(self.ways, field, best)
+
+    def way_back(self, field, gaps, refine=False):
+        options = [(0, gap) for gap in gaps]
+        best = self.choose(field, options, lambda o: self.tricks(self.ways, self.put(self.backs, field, o and o[1])), refine)
+        self.backs = self.put(self.backs, field, best and best[1])
+
+    def step(self, name):
+        coarse, back = (16, 32, 48, 64, 80, 96, 112, 140), range(8, 100, 4)
+        fields = self.base.ids
+        if name == "back first":
+            for field in fields:
+                self.way_back(field, back)
+            for field in fields:
+                self.way_out(field, (), coarse)
+                self.way_back(field, back)
+        elif name == "out first":
+            for field in fields:
+                self.way_out(field, range(4, 88, 8), coarse)
+            for field in fields:
+                self.way_back(field, back)
+            for field in fields:
+                self.way_out(field, range(4, 88, 8), coarse)
+        else:
+            for field in fields:
+                self.way_out(field, range(20, 100, 8), range(24, 152, 12), refine=True)
+                self.way_back(field, range(8, 96, 4), refine=True)
+
+
+def sweep(clock):
+    steps, name = RECIPES[clock]
+    search = Sweep(circuit_breaker(clock))
+    base = search.base
+    for step in steps:
+        search.step(step)
+        tricks = search.tricks(search.ways, search.backs)
+        two = base.per_field(tricks, base.ids * 2, range(400, 416), MIDDLE)
         order = sorted(base.ids, key=two.get)
-        print("third workers go to", order)
+        print(f"{clock} after '{step}': out {dict(sorted(search.ways.items()))} back {dict(sorted(search.backs.items()))}")
         for count in (20, 21, 22, 23):
-            runs = base.start(tricks(ways, backs), base.ids * 2 + order[:count - 18], range(500, 524), LONG)
-            print(f"  {count}: {mean(100 * sum(r.result().values()) / CEILING[clock] for r in runs):.2f}% of the ceiling", flush=True)
+            runs = base.start(tricks, base.ids * 2 + order[:count - 18], range(500, 524), LONG)
+            percent = mean(100 * sum(run.result().values()) / CEILING[clock] for run in runs)
+            print(f"  {count} workers: {percent:.2f}% of the ceiling", flush=True)
+    _, used, used_order, workers = experiment(name)
+    extra = workers - 2 * len(base.ids)
+    print(f"  same settings as {name}: {'yes' if set(used) == set(tricks) else 'NO'},"
+          f" same third workers: {'yes' if set(used_order[:extra]) == set(order[:extra]) else 'NO'}", flush=True)
 
 
 def main():

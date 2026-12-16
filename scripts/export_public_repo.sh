@@ -15,7 +15,7 @@ git remote remove origin
 git branch -M main
 export FILTER_BRANCH_SQUELCH_WARNING=1
 git filter-branch --prune-empty --index-filter \
-    'git rm -r -q --cached --ignore-unmatch -- CLAUDE.md .claude "KE_HOACH*.md" "LoTrinh*.md" docs' -- main
+    'git rm -r -q --cached --ignore-unmatch -- CLAUDE.md .claude "KE_HOACH*.md" "LoTrinh*.md" docs' -- main > /dev/null
 # Drop the unfiltered commits from the copy.
 git update-ref -d refs/original/refs/heads/main
 git reflog expire --expire=now --all

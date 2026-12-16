@@ -20,6 +20,7 @@ dotnet run --project src/MicaptBot
 
 - `data/devblog-01/`: các trận của bài "Một căn cần bao nhiêu probe?", kèm cách tính lại.
 - `tools/openbw_lab/`: mô phỏng bằng [OpenBW](https://github.com/OpenBW/openbw). Cần tự build `mine_lab.exe` (`build.ps1`) và tự có file `.mpq` của game.
+  `probe_count.py sweep` dò lại bộ số của từng vị trí. Cách dò chỉ chỉnh từng mỏ một nên kết quả phụ thuộc thứ tự các bước: nó tìm được bộ số tốt, chưa chắc là tốt nhất.
 - `experiments/`: cấu hình từng thí nghiệm, commit trước khi chạy.
 
 Ghi chú thí nghiệm (`docs/decisions/`, được nhắc trong comment) và file kế hoạch không có trong repo công khai.
