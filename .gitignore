@@ -495,3 +495,10 @@ tools/out/
 
 # Papers and other documents kept only on this machine (copyrighted)
 Documents/
+
+# Plans and Claude setup, kept only on this machine
+KE_HOACH*.md
+LoTrinh*.md
+CLAUDE.md
+.claude/
+claude-setup-broodwar-ai/

@@ -27,4 +27,6 @@ Tính lại các số đo chính trong bài, chỉ cần Python 3 và git:
 python tools/verify_devblog_numbers.py
 ```
 
+Cột `bot` ghi mã commit của repo gốc. Repo công khai đã bỏ phần ghi chú khỏi lịch sử nên mã commit ở đây khác; nội dung code và ngày giờ giữ nguyên.
+
 Không có `events.csv` (từng lệnh của từng probe) vì quá nặng, hơn 500 MB.

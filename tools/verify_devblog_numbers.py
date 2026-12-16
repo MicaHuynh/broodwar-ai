@@ -7,7 +7,7 @@ Uses the Python standard library only and shares no code with the analysis scrip
 tuned experiments is listed, also those that failed, so nothing can be left out quietly. Minerals are
 counted two ways: by the game's own counter and as 8 per return trip. With --raw the counter in
 events.csv is the third way, and the published files are compared with the originals. The date of the
-commit with the prediction is compared with the start of each match.
+commit that fixed the settings is compared with the start of each match.
 """
 
 import argparse
@@ -23,8 +23,7 @@ REPO = Path(__file__).resolve().parents[1]
 DATA = REPO / "data" / "devblog-01"
 RAW = REPO / "data" / "raw"
 START, END = 2000, 62000
-# experiment: the decision note that holds the prediction
-TUNED = {"S60": "0075", "S61": "0076", "S62": "0077", "S63": "0078"}
+TUNED = ("S60", "S61", "S62", "S63")
 
 
 def rows(path):
@@ -42,11 +41,12 @@ def counted(trips):
     return 50 + 8 * (len(trips) + len({trip["worker_id"] for trip in trips}))
 
 
-def prediction_time(note):
-    path = next((REPO / "docs" / "decisions").glob(f"{note}-*.md")).relative_to(REPO).as_posix()
-    log = subprocess.run(["git", "log", "--format=%ad", "--date=format:%Y%m%d-%H%M%S", "--", path],
+def settings_time(experiment):
+    """When the last of the experiment's files was committed or changed."""
+    paths = [path.relative_to(REPO).as_posix() for path in (REPO / "experiments").glob(f"{experiment.lower()}-*.json")]
+    log = subprocess.run(["git", "log", "--format=%ad", "--date=format:%Y%m%d-%H%M%S", "--", *paths],
                          cwd=REPO, capture_output=True, text=True, check=True)
-    return datetime.strptime(log.stdout.split()[-1], "%Y%m%d-%H%M%S")
+    return datetime.strptime(max(log.stdout.split()), "%Y%m%d-%H%M%S")
 
 
 def check_raw(matches, trips):
@@ -87,12 +87,12 @@ def main():
     ceilings = {clock: statistics.mean(values) for clock, values in ceilings.items()}
 
     print("\nEvery match with tuned paths")
-    print(f"  {'run':22}{'exp':5}{'base':>5}{'probes':>7}{'counter':>9}{'trips':>8}{'% ceiling':>11}  prediction committed before the match")
+    print(f"  {'run':22}{'exp':5}{'base':>5}{'probes':>7}{'counter':>9}{'trips':>8}{'% ceiling':>11}  settings committed before the match")
     for run in matches:
         if run["experiment"] not in TUNED:
             continue
         started = datetime.strptime(run["run_id"][:15], "%Y%m%d-%H%M%S")
-        before = started > prediction_time(TUNED[run["experiment"]])
+        before = started > settings_time(run["experiment"])
         percent = 100 * income(run) / ceilings[run["start_clock"]]
         print(f"  {run['run_id']:22}{run['experiment']:5}{run['start_clock']:>5}{run['workers']:>7}{run['gathered']:>9}"
               f"{counted(trips[run['run_id']]):>8}{percent:>11.2f}  {'yes' if before else 'NO'}"
