@@ -1,0 +1,14 @@
+{
+  // S63: paths, arrival and return distances swept in OpenBW for 2h, 21 probes over 60000 frames (docs/decisions/0078).
+  "experiment": "S63",
+  "variant": "tuned-21",
+  "map": "CircuitBreaker-lab36r-2h.scx",
+  "frames": 62000,
+  "workers": 21,
+  "localSpeedMs": 0,
+  "mineralPathByRank": {"1": {"via": 2, "pixels": 48}, "2": {"via": 8, "pixels": 24}, "3": {"via": 9, "pixels": 48}, "5": {"via": 5, "pixels": 92}, "6": {"via": 6, "pixels": 44}, "7": {"via": 7, "pixels": 20}, "8": {"via": 2, "pixels": 132}, "9": {"via": 6, "pixels": 84}},
+  "returnTrick": {"mode": "resend", "triggerPixels": 45, "triggerByRank": {"1": 48, "2": 40, "3": 0, "4": 52, "5": 36, "6": 32, "7": 0, "8": 0, "9": 40}},
+  "patchOrder": [7, 4, 9, 8, 6, 1, 3, 5, 2],
+  "runs": { "2h": 1 },
+  "enemyRace": "Terran"
+}
