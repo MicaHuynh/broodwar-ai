@@ -72,7 +72,7 @@ def parts_by_field(split):
     axes.set(xlim=(0, 190), xlabel="Frame")
     axes.legend(ncol=5, frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.14), fontsize=9.5,
                 handlelength=1, columnspacing=1.2)
-    title(axes, "Các đoạn của một chuyến đào ở 9 mỏ căn 5h", "Trung bình mỗi chuyến. Mỏ xếp theo thứ hạng gần Nexus.")
+    title(axes, "Các đoạn của một chuyến đào ở 9 mỏ base 5h", "Trung bình mỗi chuyến. Mỏ xếp theo thứ hạng gần Nexus.")
     save(figure, "05-cac-doan", means.reset_index())
 
 
@@ -98,7 +98,7 @@ def departures(trips, split):
     axes.grid(axis="y", color=GRID, linewidth=0.8)
     axes.set_axisbelow(True)
     axes.set(xlim=(0, 40), ylim=(0, None), xlabel="Frame sau khi giao khoáng", ylabel="Pixel đã rời khỏi chỗ giao")
-    title(axes, "Probe của mỏ #1 rời Nexus chậm hơn khoảng 16 frame", "Căn 5h, trung vị qua các chuyến. Hai mỏ cùng cách Nexus 103 pixel.")
+    title(axes, "Probe của mỏ #1 rời Nexus chậm hơn khoảng 16 frame", "Base 5h, trung vị qua các chuyến. Hai mỏ cùng cách Nexus 103 pixel.")
     save(figure, "05-roi-nexus", table.reset_index())
 
 
